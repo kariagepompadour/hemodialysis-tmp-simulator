@@ -88,6 +88,7 @@
   .tipModalX{position:absolute;top:10px;right:10px;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:999px;width:30px;height:30px;font-size:14px;z-index:2}
   body.modalOpen{overflow:hidden}
   .scrollHint{display:none}
+  @media (max-width:560px){ header h1 .sub{display:block;margin-left:0;margin-top:2px} }
   @media (max-width:900px){
     main{padding:10px}
     .tabbar{padding:6px 6px 0;gap:2px}
@@ -240,7 +241,7 @@
 <header>
   <div class="title-area">
     <span class="badge">HD TMP SIM</span>
-    <h1 id="appTitle">動かしてわかるTMP<span class="sub" id="appSub">— 透析の圧力を動かして体感する</span></h1>
+    <h1><span id="appTitle">動かしてわかるTMP</span><span class="sub" id="appSub">— 圧力と濾過のしくみ</span></h1>
   </div>
   <div class="hbtns">
     <button class="pill" id="langBtn" onclick="toggleLang()">EN</button>
@@ -615,7 +616,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-10a → 2026-12-10b）
-  const APP_VERSION = '2026-12-11z';
+  const APP_VERSION = '2026-12-12a';
   (function checkForNewerVersion(){
     if (location.protocol === 'file:') return;          // 手元のファイルを直接開いたときは確認しない
     fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -661,7 +662,7 @@
 /* ============== i18n ============== */
 const LANGS = {
   ja: {
-    appTitle:"動かしてわかるTMP", appSub:"— 透析の圧力を動かして体感する",
+    appTitle:"動かしてわかるTMP", appSub:"— 圧力と濾過のしくみ",
     diagTitle:"回路図と圧力", lblPatient:"患者", lblPump:"血液ポンプ (QB)",
     lblDialyzer:"ダイアライザ(膜)",
     lblChamber:"静脈チャンバ", lblChamberVP:"(PBo＝実機の静脈圧VP相当)", lblDsRes:"下流抵抗/VA(シャント)狭窄",
@@ -794,7 +795,7 @@ const LANGS = {
     creditLine:"BY KARIAGEPOMPADOUR · v"
   },
   en: {
-    appTitle:"TMP in Motion", appSub:"— feel how dialysis pressures interact",
+    appTitle:"TMP in Motion", appSub:"— How pressure drives filtration",
     diagTitle:"Circuit & Pressures", lblPatient:"Patient", lblPump:"Blood pump (QB)",
     lblDialyzer:"Dialyzer (membrane)",
     lblChamber:"Venous chamber", lblChamberVP:"(PBo ≈ venous pressure VP)", lblDsRes:"Downstream resistance / VA (access) stenosis",
