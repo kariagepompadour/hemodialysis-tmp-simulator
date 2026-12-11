@@ -1,0 +1,1999 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>動かしてわかるTMP | TMP in Motion</title>
+<style>
+  :root{
+    --bg:#0b1220; --bg2:#121a30; --panel:#141f38; --panel2:#1a2742; --line:#2c3c5c;
+    --text:#eef2fb; --muted:#9db0cf; --accent:#38bdf8; --accent2:#f59e0b;
+    --good:#10b981; --warn:#f59e0b; --bad:#f87171;
+    --pbi:#e63946; --pbo:#2563eb; --pf:#10b981; --tmp:#f59e0b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(1100px 650px at 12% -8%, #16233f 0%, var(--bg) 46%), radial-gradient(900px 600px at 100% 0%, #15203a 0%, var(--bg) 55%), var(--bg);color:var(--text);font-family:"Hiragino Sans","Noto Sans JP",system-ui,-apple-system,sans-serif;}
+  header{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:linear-gradient(180deg,#16213c,#121b32);border-bottom:1px solid var(--line);flex-wrap:wrap;gap:8px}
+  .title-area{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .badge{background:#0d9488;color:#fff;font-size:9.5px;font-weight:bold;padding:2px 6px;border-radius:4px;letter-spacing:.03em}
+  #otherAppLink{color:#7dd3fc}
+  #otherAppLink:hover{border-color:#7dd3fc;color:#e0f2fe}
+  header h1{font-size:16px;margin:0;font-weight:800;letter-spacing:.02em}
+  header h1 .sub{color:var(--muted);font-weight:400;font-size:12px;margin-left:8px}
+  .hbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{font-family:inherit;cursor:pointer}
+  .pill{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:6px 12px;font-size:12px}
+  .pill:hover{border-color:var(--accent)}
+  .pill.active{border-color:var(--accent);color:var(--accent)}
+  /* ===== 3-screen layout (2026-12-11): simulator / scenarios & problems / tips & explanations =====
+     The single long page mixed live controls with long explanatory text, so the screen was split
+     into three tabs. The simulator tab keeps only the diagram, the live numbers and the sliders. */
+  .tabbar{position:sticky;top:0;z-index:30;display:flex;gap:4px;padding:8px 16px 0;background:#0e172b;border-bottom:1px solid var(--line)}
+  .tab{background:transparent;border:1px solid transparent;border-bottom:none;color:var(--muted);padding:9px 18px;border-radius:10px 10px 0 0;font-size:13px;font-weight:700;margin-bottom:-1px}
+  .tab:hover{color:var(--text)}
+  .tab.active{background:var(--panel);border-color:var(--line);color:var(--accent)}
+  main{max-width:1280px;margin:0 auto;padding:16px}
+  .view{display:none}
+  .view.active{display:block}
+  .simGrid{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-areas:"side diag" "side msgs";column-gap:16px;align-items:start}
+  #diagCard{grid-area:diag;min-width:0}
+  #simMsgs{grid-area:msgs;min-width:0}
+  #sliderCard{grid-area:side}
+  .diagHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .diagHead h2{margin:0}
+  .viewSwitch{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .viewSwitch button{background:transparent;border:none;color:var(--muted);font-size:11.5px;padding:5px 12px}
+  .viewSwitch button.active{background:var(--accent);color:#061018;font-weight:700}
+  #internalFiltView{display:none}
+  #diagCard.filtMode #internalFiltView{display:block}
+  #diagCard.filtMode #svgScrollWrap{display:none}
+  .roStrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.7fr);gap:6px;margin-top:10px}
+  .ro{background:#0f172a;border:1px solid var(--line);border-radius:10px;padding:6px 6px 5px;text-align:center;min-width:0}
+  .ro .k{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ro .v{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.25}
+  .ro-pbi .v{color:#f87171} .ro-pbo .v{color:#60a5fa} .ro-pf .v{color:#34d399} .ro-dp .v{color:#cbd5e1}
+  .ro-tmp{border-color:rgba(245,158,11,0.6);background:rgba(245,158,11,0.08)}
+  .ro-tmp .v{display:flex;align-items:baseline;justify-content:center;gap:5px}
+  .ro-tmp .num{font-size:30px;font-weight:800;color:var(--tmp);line-height:1.1}
+  .ro-tmp .unit{font-size:11px;color:var(--muted);font-weight:400}
+  .ro-tmp .delta{font-size:12px}
+  .ro .k2{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .introBanner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:9px 14px;border:1px solid var(--accent);border-radius:12px;background:rgba(56,189,248,0.08);font-size:13px}
+  .introBanner .txt{flex:1 1 220px}
+  .introBanner .go{background:var(--accent);color:#061018;border:none;border-radius:8px;padding:6px 12px;font-weight:700;font-size:12.5px}
+  .introBanner .x{background:transparent;border:none;color:var(--muted);font-size:16px;padding:2px 6px}
+  .taskBanner{display:none;margin-bottom:12px;padding:10px 14px;border-radius:12px;border:1px solid var(--accent);background:rgba(56,189,248,0.08)}
+  .taskBanner.trouble{border-color:var(--warn);background:rgba(245,158,11,0.08)}
+  .taskBanner.show{display:block}
+  .taskRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .taskKind{font-size:11px;font-weight:700;color:var(--accent);border:1px solid currentColor;border-radius:999px;padding:1px 8px}
+  .taskBanner.trouble .taskKind{color:var(--warn)}
+  .taskName{font-weight:800;font-size:14px;flex:1 1 200px}
+  .taskQ{font-size:12.5px;color:var(--muted);margin-top:4px}
+  .taskBanner .pill{font-size:11.5px;padding:5px 11px}
+  #troubleRevealBtn{border-color:var(--warn);color:var(--warn)}
+  #troubleExplain{font-size:12.5px;line-height:1.75;margin-top:8px;color:var(--text)}
+  #troubleExplain:empty{display:none}
+  #troubleExplain{white-space:pre-line}
+  .scenGuide{font-size:12px;color:var(--muted);margin:-4px 0 10px}
+  #viewScen .scenbtns button{flex:1 1 260px;padding:11px 12px;font-size:13px}
+  .explainSec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .explainSec:first-of-type{margin-top:0;padding-top:0;border-top:none}
+  .explainSec h3{font-size:12.5px;margin:0 0 8px;color:var(--text)}
+  .hiddenCtl{display:none}
+  @media (max-width:900px) and (max-height:520px){ #diagCard{position:static !important} }
+  .tipModal{position:fixed;inset:0;z-index:100;background:rgba(3,7,18,0.7);display:flex;align-items:center;justify-content:center;padding:16px}
+  .tipModalBox{position:relative;width:100%;max-width:680px;max-height:86vh;overflow-y:auto;background:linear-gradient(165deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px;box-shadow:0 20px 50px -10px rgba(0,0,0,0.7)}
+  .tipModalBox .tip{margin-top:0;padding-right:36px}
+  .tipModalX{position:absolute;top:10px;right:10px;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:999px;width:30px;height:30px;font-size:14px;z-index:2}
+  body.modalOpen{overflow:hidden}
+  .scrollHint{display:none}
+  @media (max-width:900px){
+    main{padding:10px}
+    .tabbar{padding:6px 6px 0;gap:2px}
+    .tab{flex:1 1 0;padding:8px 4px;font-size:12px}
+    .simGrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"diag" "msgs" "side"}
+    /* Phone/tablet: keep the diagram and the live numbers pinned under the tab bar while the
+       sliders scroll underneath, so moving a slider and seeing its effect happen on one screen. */
+    #diagCard{position:sticky;top:var(--tab-h,40px);z-index:20;padding:8px 8px 10px;margin-bottom:10px;border-radius:12px}
+    .diagHead h2{display:none}
+    .diagHead{justify-content:flex-end;margin-bottom:4px}
+    .viewSwitch button{padding:3px 10px;font-size:11px}
+    .ro .k2{font-size:9px}
+    .roStrip{gap:4px;margin-top:6px}
+    .ro{padding:4px 2px;border-radius:8px}
+    .ro .k{font-size:9.5px}
+    .ro .v{font-size:15px}
+    .ro-tmp .num{font-size:22px}
+    .ro-tmp .unit{display:none}
+    .ro-tmp .delta{font-size:10.5px}
+  }
+  .card{background:linear-gradient(165deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px;box-shadow:0 8px 24px -12px rgba(0,0,0,0.5)}
+  .card h2{font-size:13px;margin:0 0 10px;color:var(--accent);letter-spacing:.03em}
+  svg{width:100%;height:auto;display:block}
+  #diagCard svg{max-width:920px;margin:0 auto}
+  .readout{font-variant-numeric:tabular-nums}
+  .gauge{display:flex;flex-direction:column;gap:2px}
+  .gauge .v{font-size:20px;font-weight:700}
+  .gauge .l{font-size:11px;color:var(--muted)}
+  .sliderow{margin-bottom:14px}
+  .sliderow .lbl{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px}
+  .sliderow .lbl label{font-weight:600;cursor:pointer}
+  .sliderow .lbl span{color:var(--accent);font-variant-numeric:tabular-nums}
+  .membraneRow{margin-bottom:14px}
+  .membraneRow .lbl{font-size:12.5px;margin-bottom:4px;font-weight:600}
+  .membraneRow .formula{flex-direction:row}
+  .membraneRow .formula button{flex:1 1 0;font-size:10.5px}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .scenbtns{display:flex;flex-wrap:wrap;gap:8px}
+  .scenbtns button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font-size:12px;text-align:left;flex:1 1 150px}
+  .scenbtns button:hover{border-color:var(--accent)}
+  .scenbtns button.active{border-color:var(--accent);color:var(--accent);background:#0f2236;font-weight:700}
+  .troublebtns button{border-color:var(--warn)}
+  .troublebtns button:hover{border-color:var(--warn);color:var(--warn)}
+  .troublebtns button.active{border-color:var(--warn);color:var(--warn);background:#2a1d0f;font-weight:700}
+  .stepHeading{flex:1 1 100%;font-size:10.5px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:var(--muted);margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+  .stepHeading:first-child{margin-top:0;padding-top:0;border-top:none}
+  .formulaInline{display:flex;align-items:stretch;gap:16px;margin-top:12px;padding:10px 14px;background:rgba(15,23,42,0.45);border:1px solid var(--line);border-radius:10px;flex-wrap:wrap}
+  .formulaCol{flex-shrink:0;width:150px}
+  .formulaCol h2{margin:0 0 6px}
+  .formula{display:flex;flex-direction:column;gap:6px}
+  .formula button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 8px;font-size:11px}
+  .formula button.active{border-color:var(--accent);color:var(--accent);background:#0f2236}
+  .tmpbig{display:flex;align-items:baseline;gap:8px;margin:2px 0 2px}
+  .tmpbig .num{font-size:32px;font-weight:800;color:var(--tmp);text-shadow:0 0 24px rgba(245,158,11,0.35);transition:color .2s}
+  .tmpbig .unit{color:var(--muted);font-size:13px}
+  .tmprow{display:flex;align-items:stretch;gap:14px;flex:1;min-width:220px}
+  .tmptextcol{flex:1;min-width:0}
+  .vgauge{flex-shrink:0;width:18px;display:flex}
+  .vgauge-track{position:relative;width:100%;height:78px;background:#0f172a;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+  .vgauge-fill{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--tmp);transition:height .2s}
+  .vgauge-zero{position:absolute;left:-2px;right:-2px;height:2px;background:#94a3b8;opacity:.8}
+  .compare{font-size:11.5px;color:var(--muted);line-height:1.6}
+  .delta{font-size:13px;font-weight:700;margin-left:4px}
+  .delta.up{color:var(--bad)}
+  .delta.down{color:var(--good)}
+  .delta.flat{color:var(--muted);font-weight:500}
+  .explain{font-size:13px;line-height:1.7;min-height:20px}
+  .glossary{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:10px;font-size:11px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .glossaryDetails{margin-top:10px}
+  .glossaryDetails summary{cursor:pointer;font-size:11.5px;color:var(--muted);padding:4px 2px;user-select:none}
+  .glossaryDetails summary:hover{color:var(--accent)}
+  .glossaryList{display:flex;flex-direction:column;gap:7px;margin-top:6px;font-size:11px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .fcRow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 0}
+  .fcLabel{color:var(--text)}
+  .fcVal{font-weight:700;color:var(--accent);white-space:nowrap}
+  .glossary b{color:var(--accent);font-weight:800;margin-right:2px}
+  .statusbar{display:flex;align-items:flex-start;gap:10px;margin-top:10px;background:linear-gradient(135deg,#0f2236,#0d1b2e);border:1px solid var(--accent);border-radius:10px;padding:10px 14px}
+  .phaseToggleBtn{display:block;width:100%;margin-top:8px;padding:10px 14px;font-size:12.5px;font-weight:600;color:var(--accent);background:var(--panel2);border:1px solid var(--accent);border-radius:10px;cursor:pointer;text-align:center}
+  /* Visually hidden but still reachable by assistive tech (standard clip-rect pattern) -- used for
+     #pressureSummary, which restates the SVG diagram's live PBi/PBo/PF/TMP numbers as plain text
+     since the diagram itself is exposed as a single labelled image, not as individually readable
+     text nodes. */
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .phaseToggleBtn:hover{background:var(--accent);color:#061018}
+  .statusicon{font-size:16px;line-height:1.7;flex-shrink:0}
+  .tip{border:1px solid #fbbf24;border-radius:10px;background:rgba(251,191,36,0.08);padding:10px 12px;margin-top:10px;font-size:12.5px;line-height:1.75}
+  .tip-primary{border-color:var(--accent);background:rgba(56,189,248,0.1)}
+  .tip strong{color:#fbbf24}
+  /* Each tip card is laid out as a "textbook principle" row followed by a "clinical reality" row,
+     rather than one undifferentiated paragraph, so the gap between the two is visually obvious at
+     a glance instead of something the reader has to notice themselves while reading prose. */
+  .tipHead{margin-bottom:1px}
+  .tipRow{margin-top:8px;padding:7px 10px;border-radius:8px}
+  .tipRow-textbook{background:rgba(148,163,184,0.10);border:1px solid rgba(148,163,184,0.28)}
+  .tipRow-reality{background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.3)}
+  .tipTag{font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:3px}
+  .tipRow-reality .tipTag{color:#fbbf24}
+  .tipText{font-size:12px;line-height:1.75}
+  .tipDemoBtn{display:block;margin-top:9px;font-size:11px;padding:6px 11px;border-radius:7px;border:1px solid var(--accent);background:rgba(56,189,248,0.1);color:var(--accent);cursor:pointer;font-family:inherit}
+  .tipDemoBtn:hover{background:rgba(56,189,248,0.22)}
+  /* Brief highlight when a hint badge (or nothing else) sends the reader to a specific tip card,
+     so it's obvious which of the now-9 cards they just landed on. Re-triggered via the same
+     remove-class/reflow/add-class trick already used by flashChanged() above. */
+  .tip-flash{animation:tipFlash 1.5s ease-out}
+  @keyframes tipFlash{0%{box-shadow:0 0 0 3px rgba(56,189,248,0.65)}100%{box-shadow:0 0 0 0 rgba(56,189,248,0)}}
+  /* Inline, state-triggered pointer to a relevant tip -- shown at most one at a time (see
+     updateHintBadge()) right where the person is already looking (inside #diagCard, just under
+     the live narration line), not buried down in the tips corner where a change might go unseen. */
+  .hintBadge{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:9px 12px;border-radius:10px;border:1px solid #fbbf24;background:rgba(251,191,36,0.12);font-size:12px;line-height:1.6;cursor:pointer}
+  .hintBadge:hover{background:rgba(251,191,36,0.2)}
+  .hintIcon{flex:0 0 auto;font-size:14px;line-height:1.5}
+  .hintText{flex:1 1 auto}
+  .hintArrow{flex:0 0 auto;color:#fbbf24;font-weight:700;white-space:nowrap;font-size:11px;padding-top:2px}
+  /* Distinct from the repeatable .tip cards on purpose -- this is the one-time synthesis at the end
+     of the list, not "a 10th tip", so it gets the app's main accent color instead of the tips'
+     amber, and its own heading rather than a "💡 Tip:"-style strong line. */
+  .tipsClosing{margin-top:14px;padding:12px 14px;border-radius:10px;border:1px solid var(--accent);background:rgba(56,189,248,0.07)}
+  .tipsClosing h3{margin:0 0 8px;font-size:13px;color:var(--accent)}
+  .tipsClosingBody{font-size:12.5px;line-height:1.8}
+  .tipsClosingBody p{margin:0 0 10px}
+  .tipsClosingBody p:last-child{margin-bottom:0}
+  .refs{font-size:11px;color:var(--muted);line-height:1.8;margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+  a{color:var(--accent)}
+  a.pill{color:var(--text);text-decoration:none;display:inline-block}
+  a.pill:hover{border-color:var(--accent);color:var(--accent)}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.7}
+  .credit{font-size:10.5px;color:var(--muted);margin-top:6px;text-align:right}
+  .tube-outer{stroke:#0f172a;stroke-width:5.5;fill:none;stroke-linecap:round}
+  .flow-arrow{stroke:#38bdf8;stroke-width:3;fill:none;marker-end:url(#arrow)}
+  .flow-arterial{stroke:#e63946;marker-end:url(#arrowRed)}
+  .flow-venous{stroke:#2563eb}
+  .flow-dialysate{stroke:#10b981;marker-end:url(#arrowGreen)}
+  .flowing{stroke-dasharray:7 6;animation:flowdash 0.9s linear infinite}
+  @keyframes flowdash{ to{ stroke-dashoffset:-26; } }
+  @keyframes flashbox{ 0%{ filter:brightness(1); } 35%{ filter:brightness(1.7) saturate(1.3); } 100%{ filter:brightness(1); } }
+  .flash{animation:flashbox 0.6s ease-out}
+  .pulse{opacity:0.9}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:10.5px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+  #pumpIcon{transform-box:fill-box;transform-origin:50% 50%;animation:pumpspin var(--pump-dur,1.2s) linear infinite}
+  @keyframes pumpspin{ to{ transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce){
+    .flowing{animation:none}
+    #pumpIcon{animation:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="title-area">
+    <span class="badge">HD TMP SIM</span>
+    <h1 id="appTitle">動かしてわかるTMP<span class="sub" id="appSub">— 透析の圧力を動かして体感する</span></h1>
+  </div>
+  <div class="hbtns">
+    <button class="pill" id="langBtn" onclick="toggleLang()">EN</button>
+    <a class="pill" id="readmeLink" href="https://github.com/kariagepompadour/hemodialysis-tmp-simulator/blob/main/README.ja.md" target="_blank" rel="noopener">📖 README</a>
+    <a class="pill" id="feedbackLink" href="https://docs.google.com/forms/d/e/1FAIpQLSeFubPbCMs8x3hFxMKXE5KsN56Ke3uGzG4L-SAMbI5nE-nPog/viewform" target="_blank" rel="noopener" onclick="return openFeedbackForm(event)">📮 <span id="feedbackTxt">不具合報告</span></a>
+    <a class="pill" id="otherAppLink" href="https://kariagepompadour.github.io/hemodialysis-blood-return-simulator/?lang=ja" target="_blank" rel="noopener" title="血液透析 返血・抜針・止血シミュレーターへ">◀ <span id="otherAppTxt">返血アプリ</span></a>
+  </div>
+</header>
+
+<nav class="tabbar" role="tablist">
+  <button class="tab active" role="tab" id="tabSim" aria-selected="true" onclick="showView('sim')"></button>
+  <button class="tab" role="tab" id="tabScen" aria-selected="false" onclick="showView('scen')"></button>
+  <button class="tab" role="tab" id="tabTips" aria-selected="false" onclick="showView('tips')"></button>
+</nav>
+<main>
+  <!-- ===== ① simulator ===== -->
+  <section class="view active" id="viewSim" role="tabpanel">
+    <div class="introBanner" id="introBanner" style="display:none">
+      <span class="txt" id="introTxt"></span>
+      <button class="go" id="introGo" onclick="startIntro()"></button>
+      <button class="x" id="introClose" onclick="dismissIntro()" aria-label="close">✕</button>
+    </div>
+    <div class="taskBanner" id="taskBanner">
+      <div class="taskRow">
+        <span class="taskKind" id="taskKind"></span>
+        <span class="taskName" id="taskName"></span>
+        <button class="pill" id="taskBackBtn" onclick="showView('scen')"></button>
+      </div>
+      <div class="taskQ" id="taskQ"></div>
+    </div>
+    <div class="simGrid">
+      <div class="card" id="diagCard">
+        <div class="diagHead">
+          <h2 id="diagTitle">回路図と圧力</h2>
+          <div class="viewSwitch" role="group">
+            <button id="vsWhole" class="active" aria-pressed="true" onclick="setSimView('whole')"></button>
+            <button id="vsFilt" aria-pressed="false" onclick="setSimView('filt')"></button>
+          </div>
+        </div>
+        <output id="pressureSummary" class="sr-only" aria-live="polite"></output>
+        <div class="svgScrollWrap" id="svgScrollWrap">
+      <svg id="svgDiagram" viewBox="0 0 760 385" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgDiagramTitle svgDiagramDesc">
+        <title id="svgDiagramTitle"></title>
+        <desc id="svgDiagramDesc"></desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#2563eb"/>
+          </marker>
+          <marker id="arrowOrange" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#f59e0b"/>
+          </marker>
+          <marker id="arrowRed" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#e63946"/>
+          </marker>
+          <marker id="arrowGreen" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#10b981"/>
+          </marker>
+          <marker id="arrowCyan" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#00b4d8"/>
+          </marker>
+          <marker id="arrowAmber" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#f59e0b"/>
+          </marker>
+          <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e293b" stroke-width="1"/>
+          </pattern>
+        </defs>
+
+        <!-- series-style canvas: dark grid background, light console-body stage, dark patient-arm card -->
+        <rect width="760" height="385" fill="#0f172a"/>
+        <rect width="760" height="385" fill="url(#grid)"/>
+        <rect x="145" y="10" width="605" height="365" rx="14" fill="#e2e8f0" stroke="#94a3b8" stroke-width="3"/>
+        <path d="M 145 24 Q 145 10 159 10 L 736 10 Q 750 10 750 24 L 750 40 L 145 40 Z" fill="#334155"/>
+        <text x="160" y="29" fill="#ffffff" font-size="13.5" font-weight="bold" letter-spacing="0.5" id="lblConsoleTitle">TMPモニタリング・ステージ</text>
+        <rect x="4" y="10" width="133" height="365" rx="14" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/>
+
+        <!-- patient AVF arm (decorative, matches the setup/blood-return apps' series look) -->
+        <g transform="translate(9,14) scale(0.85)">
+          <path d="M 42 54 C 36 138, 34 258, 44 373 L 102 373 C 110 258, 108 138, 102 54 Z" fill="#fed7aa" stroke="#fdba74" stroke-width="3"/>
+          <path d="M 65 355 C 58 290, 82 220, 68 140 C 62 105, 72 80, 74 62" fill="none" stroke="#e63946" stroke-width="9" stroke-linecap="round" opacity="0.75"/>
+          <path d="M 65 355 C 58 290, 82 220, 68 140 C 62 105, 72 80, 74 62" fill="none" stroke="#2563eb" stroke-width="4.5" stroke-dasharray="7 7" opacity="0.6"/>
+        </g>
+        <text x="70" y="352" text-anchor="middle" font-size="13.5" fill="#fbbf24" font-weight="bold" id="lblAvf">AVFシャント</text>
+
+        <!-- patient label + puncture sites on the AVF arm (A = arterial/draw, V = venous/return) -->
+        <text x="70" y="40" text-anchor="middle" font-size="13.5" fill="#cbd5e1" id="lblPatient">患者</text>
+        <circle cx="70" cy="226" r="6" fill="#e63946" stroke="#0f172a" stroke-width="2"/>
+        <circle cx="66" cy="107" r="6" fill="#2563eb" stroke="#0f172a" stroke-width="2"/>
+        <text x="96" y="243" font-size="11" font-weight="700" fill="#f87171">A</text>
+        <text x="90" y="96" font-size="11" font-weight="700" fill="#60a5fa">V</text>
+
+        <!-- arterial line -->
+        <path class="tube-outer" d="M76,226 C130,226 138,104 180,100"/>
+        <path class="flow-arrow flow-arterial flowing" marker-end="url(#arrowRed)" d="M76,226 C130,226 138,104 180,100"/>
+
+        <!-- pre-dilution substitution fluid merging in before the dialyzer -->
+        <g id="substGroup">
+          <circle cx="252" cy="190" r="16" fill="#1e293b" stroke="#334155"/>
+          <text x="252" y="195" text-anchor="middle" font-size="13">💧</text>
+          <text x="252" y="220" text-anchor="middle" font-size="12" fill="#475569" id="lblSubst">補充液(前希釈)</text>
+          <path id="substPath" class="flowing" d="M258,175 C262,140 270,118 282,104" stroke="#00b4d8" stroke-width="2.5" fill="none" marker-end="url(#arrowCyan)"/>
+        </g>
+        <!-- blood pump -->
+        <g>
+          <circle cx="205" cy="100" r="22" fill="#1e293b" stroke="#334155"/>
+          <text id="pumpIcon" x="205" y="106" text-anchor="middle" font-size="18" fill="#e2e8f0">⟳</text>
+          <text x="205" y="135" text-anchor="middle" font-size="13" fill="#475569" id="lblPump">血液ポンプ (QB)</text>
+        </g>
+        <path class="tube-outer" d="M227,100 L457,100"/>
+        <path class="flow-arrow flow-arterial flowing" marker-end="url(#arrowRed)" d="M227,100 L457,100"/>
+        <path class="tube-outer" d="M457,100 L642,100"/>
+        <path class="flow-arrow flow-venous flowing" marker-end="url(#arrow)" d="M457,100 L642,100"/>
+
+        <!-- Pressure profile: PBi/PBo/PF plotted on one shared, auto-scaled axis, in place of separate number
+             boxes and a decorative dialyzer shape. The line's drop is the resistance across the membrane; the
+             gap between that line's midpoint and the PF line is TMP (academic formula), drawn to scale. -->
+        <g id="pressureProfile">
+          <!-- Box is centered on the blood tube itself (y=100), not on whatever room happens to be
+               left below it -- the tube bisects the dialyzer like the real cartridge's axis. -->
+          <rect x="312" y="54" width="290" height="112" rx="16" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
+          <line x1="312" x2="312" y1="58" y2="162" stroke="#e63946" stroke-width="5" stroke-linecap="round"/>
+          <line x1="602" x2="602" y1="58" y2="162" stroke="#2563eb" stroke-width="5" stroke-linecap="round"/>
+          <text x="457" y="68" text-anchor="middle" font-size="10.5" fill="#475569" id="lblDialyzer">ダイアライザ(膜)</text>
+          <text id="ppYMax" x="322" y="65" text-anchor="start" font-size="9" fill="#475569"></text>
+          <text id="ppYMin" x="322" y="160" text-anchor="start" font-size="9" fill="#475569"></text>
+          <line id="ppPFLine" x1="400" x2="515" y1="0" y2="0" stroke="#10b981" stroke-width="2.5" stroke-dasharray="6 4"/>
+          <path id="ppBloodLine" d="" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <line id="ppTmpBracket" x1="432" x2="432" y1="0" y2="0" stroke="#f59e0b" stroke-width="2.5"/>
+          <circle id="ppDotPBi" cx="345" cy="0" r="5" fill="#e63946"/>
+          <circle id="ppDotPBo" cx="570" cy="0" r="5" fill="#2563eb"/>
+          <text id="ppLabelPBi" x="345" y="0" text-anchor="middle" font-size="11" font-weight="700" fill="#9f1239"></text>
+          <text id="ppLabelPBo" x="570" y="0" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af"></text>
+          <text id="ppLabelPF" x="457" y="0" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46"></text>
+          <text id="ppLabelTmp" x="445" y="0" text-anchor="start" font-size="11" font-weight="800" fill="#92400e"></text>
+          <text id="ppLabelDeltaP" x="390" y="0" text-anchor="middle" font-size="10" font-weight="700" fill="#475569"></text>
+        </g>
+
+        <!-- venous chamber -->
+        <g>
+          <circle cx="660" cy="100" r="18" fill="#1e293b" stroke="#334155"/>
+          <text x="660" y="135" text-anchor="middle" font-size="12.5" fill="#475569" id="lblChamber">静脈チャンバ</text>
+          <text x="680" y="152" text-anchor="middle" font-size="9.5" font-weight="700" fill="#60a5fa" id="lblChamberVP">(PBo＝実機の静脈圧「VP」相当)</text>
+        </g>
+
+        <path class="tube-outer" d="M678,100 C700,100 712,100 712,78 C712,44 600,42 400,42 C200,42 80,52 68,99"/>
+        <path class="flow-arrow flow-venous flowing" d="M678,100 C700,100 712,100 712,78 C712,44 600,42 400,42 C200,42 80,52 68,99"/>
+
+        <!-- downstream resistance marker (pinch on the return line; narrows & fades in with the slider) -->
+        <g id="dsResMark" transform="translate(700,101)">
+          <path id="dsPinchL" d="M-9,-11 L0,0 L-9,11" stroke="#f59e0b" stroke-width="2.5" fill="none"/>
+          <path id="dsPinchR" d="M9,-11 L0,0 L9,11" stroke="#f59e0b" stroke-width="2.5" fill="none"/>
+        </g>
+        <text x="746" y="186" text-anchor="end" font-size="12" fill="#f59e0b" id="lblDsRes">下流抵抗/VA(シャント)狭窄</text>
+
+        <!-- dialysate side -->
+        <path class="tube-outer" d="M400,168 C370,210 330,258 284,260"/>
+        <path class="flow-arrow flow-dialysate flowing" d="M400,168 C370,210 330,258 284,260" marker-end="url(#arrowGreen)"/>
+        <g>
+          <circle cx="260" cy="260" r="20" fill="#1e293b" stroke="#334155"/>
+          <text x="260" y="266" text-anchor="middle" font-size="16">🚰</text>
+          <text x="260" y="295" text-anchor="middle" font-size="12.5" fill="#475569" id="lblDrain">排液</text>
+        </g>
+        <path class="tube-outer" d="M583,267 C578,235 572,205 561,170"/>
+        <path class="flow-arrow flow-dialysate flowing" d="M583,267 C578,235 572,205 561,170" marker-end="url(#arrowGreen)"/>
+        <g>
+          <circle cx="600" cy="280" r="18" fill="#1e293b" stroke="#334155"/>
+          <text x="600" y="285" text-anchor="middle" font-size="14">💧</text>
+          <text x="600" y="310" text-anchor="middle" font-size="12.5" fill="#475569" id="lblDFluid">透析液供給</text>
+        </g>
+
+        <!-- Net filtration across the membrane (UF + substitution that crosses the membrane) -->
+        <path id="ufPath" d="M430,166 L430,210" stroke="#f59e0b" stroke-width="3" fill="none" marker-end="url(#arrowAmber)"/>
+        <text x="432" y="232" text-anchor="middle" font-size="12.5" fill="#f59e0b" id="lblNetFilt">← 正味濾過(膜通過)</text>
+
+        <!-- Net-filtration summary box: total flow crossing the membrane vs. what the patient actually loses -->
+        <g id="filtSummary">
+          <rect x="430" y="318" width="300" height="46" rx="8" fill="#0f172a" stroke="#334155"/>
+          <text x="440" y="334" font-size="12.5" fill="#9db0cf" id="lblFiltNet">膜を通る正味濾過:</text>
+          <text x="720" y="334" text-anchor="end" font-size="12.5" font-weight="700" fill="#f59e0b" id="valFiltNet"></text>
+          <text x="440" y="352" font-size="12.5" fill="#9db0cf" id="lblFiltPatient">患者からの正味除水:</text>
+          <text x="720" y="352" text-anchor="end" font-size="12.5" font-weight="700" fill="#10b981" id="valFiltPatient"></text>
+        </g>
+      </svg>
+        </div>
+        <div id="internalFiltView">
+          <div class="svgScrollWrap" id="internalFiltScrollWrap">
+      <svg id="internalFiltSvg" viewBox="0 0 640 260" width="100%" style="display:block;margin:0 auto" role="img" aria-labelledby="internalFiltSvgTitle internalFiltSvgDesc">
+        <title id="internalFiltSvgTitle"></title>
+        <desc id="internalFiltSvgDesc"></desc>
+        <path id="ifRegion1" fill="#10b981" fill-opacity="0.18" stroke="none"/>
+        <path id="ifRegion2" fill="#f87171" fill-opacity="0.18" stroke="none"/>
+        <line id="ifCrossLine" stroke="#64748b" stroke-dasharray="3 3" stroke-width="1" style="display:none"/>
+        <text id="ifCrossLabel" font-size="10" fill="#9db0cf" text-anchor="middle" style="display:none"></text>
+        <line id="ifBloodLine" stroke="#e63946" stroke-width="2.5"/>
+        <line id="ifDialLine" stroke="#10b981" stroke-width="2.5"/>
+        <line id="ifArrow0" stroke-width="2.5"/>
+        <line id="ifArrow1" stroke-width="2.5"/>
+        <line id="ifArrow2" stroke-width="2.5"/>
+        <circle id="ifDotPBi" r="4" fill="#e63946"/>
+        <circle id="ifDotPBo" r="4" fill="#e63946"/>
+        <circle id="ifDotPDo" r="4" fill="#10b981"/>
+        <circle id="ifDotPDi" r="4" fill="#10b981"/>
+        <text id="ifLabelPBi" font-size="11" fill="#e63946" text-anchor="start"></text>
+        <text id="ifLabelPBo" font-size="11" fill="#e63946" text-anchor="end"></text>
+        <text id="ifLabelPDo" font-size="11" fill="#10b981" text-anchor="start"></text>
+        <text id="ifLabelPDi" font-size="11" fill="#10b981" text-anchor="end"></text>
+        <text id="ifAxisBloodIn" x="90" y="224" font-size="10" fill="#9db0cf" text-anchor="start"></text>
+        <text id="ifAxisBloodOut" x="590" y="224" font-size="10" fill="#9db0cf" text-anchor="end"></text>
+        <text id="ifAxisDialOut" x="90" y="238" font-size="10" fill="#9db0cf" text-anchor="start"></text>
+        <text id="ifAxisDialIn" x="590" y="238" font-size="10" fill="#9db0cf" text-anchor="end"></text>
+      </svg>
+          </div>
+          <div class="legend" id="ifLegend">
+            <span><i style="background:#10b981"></i><span id="ifLegFilt"></span></span>
+            <span><i style="background:#f87171"></i><span id="ifLegBackfilt"></span></span>
+          </div>
+          <div class="note" id="internalFiltCallout" style="margin-top:6px;font-weight:600"></div>
+        </div>
+        <div class="roStrip" aria-hidden="true">
+          <div class="ro ro-pbi"><div class="k" id="roKPBi"></div><div class="v" id="roPBi"></div></div>
+          <div class="ro ro-pbo"><div class="k" id="roKPBo"></div><div class="v" id="roPBo"></div></div>
+          <div class="ro ro-pf"><div class="k" id="roKPF"></div><div class="v" id="roPF"></div></div>
+          <div class="ro ro-dp"><div class="k" id="roKDP"></div><div class="v" id="roDP"></div></div>
+          <div class="ro ro-tmp"><div class="k" id="roKTMP"></div><div class="v"><span class="num readout" id="tmpMain">0</span><span class="unit">mmHg</span><span class="delta" id="tmpDelta"></span></div><div class="k2" id="roTmpOther"></div></div>
+        </div>
+        <span class="hiddenCtl"><span id="tmpGaugeFill"></span></span>
+      </div>
+      <div id="simMsgs">
+        <button class="pill" id="troubleRevealBtn" style="display:none;width:100%;margin-bottom:10px" onclick="toggleTroubleReveal()"></button>
+        <div id="troubleExplain" class="tip" style="margin:0 0 10px"></div>
+        <div class="statusbar" id="statusBar" style="margin-top:0;margin-bottom:10px">
+          <span class="statusicon">💬</span>
+          <div class="explain" id="explainBox" aria-live="polite"></div>
+        </div>
+        <button class="phaseToggleBtn" id="phaseToggleBtn" style="display:none;margin:0 0 10px" onclick="togglePhase()"></button>
+        <div class="hintBadge" id="hintBadge" style="display:none;margin:0 0 10px" role="button" tabindex="0">
+          <span class="hintText" id="hintBadgeText"></span>
+          <span class="hintArrow" id="hintBadgeArrow"></span>
+        </div>
+        <div class="note" id="simNote"></div>
+      </div>
+      <div class="card" id="sliderCard">
+        <h2 id="sliderTitle">操作パネル</h2>
+        <div class="sliderow">
+          <div class="lbl"><label for="sQB" id="lblQB"></label><span id="valQB"></span></div>
+          <input type="range" id="sQB" min="100" max="300" step="10" value="200" oninput="onSlide()">
+        </div>
+        <div class="sliderow">
+          <div class="lbl"><label for="sDownstream" id="lblDownstream"></label><span id="valDownstream"></span></div>
+          <input type="range" id="sDownstream" min="0" max="100" step="5" value="0" oninput="onSlide()">
+        </div>
+        <div class="sliderow">
+          <div class="lbl"><label for="sFouling" id="lblFouling"></label><span id="valFouling"></span></div>
+          <input type="range" id="sFouling" min="0" max="100" step="5" value="0" oninput="onSlide()">
+        </div>
+        <div class="membraneRow" id="membraneRow">
+          <div class="lbl"><label id="lblMembrane"></label></div>
+          <div class="formula" id="membraneToggle">
+            <button id="membLowfluxBtn" class="active" aria-pressed="true" onclick="setMembrane('lowflux')"></button>
+            <button id="membHpmBtn" aria-pressed="false" onclick="setMembrane('hpm')"></button>
+          </div>
+        </div>
+        <div class="sliderow">
+          <div class="lbl"><label for="sUFR" id="lblUFR"></label><span id="valUFR"></span></div>
+          <input type="range" id="sUFR" min="0" max="1500" step="50" value="500" oninput="onSlide()">
+        </div>
+        <div class="sliderow">
+          <div class="lbl"><label for="sHDF" id="lblHDF"></label><span id="valHDF"></span></div>
+          <input type="range" id="sHDF" min="0" max="24" step="1" value="0" oninput="onSlide()">
+        </div>
+        <button class="pill" onclick="resetButton()" id="resetBtn" style="width:100%"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== ② scenarios & problems ===== -->
+  <section class="view" id="viewScen" role="tabpanel">
+    <div class="card" id="scenCard">
+      <h2 id="scenTitle">シナリオを試す</h2>
+      <div class="scenGuide" id="scenGuide"></div>
+      <div class="scenbtns" id="scenBtns"></div>
+    </div>
+    <div class="card" id="troubleCard">
+      <h2 id="troubleTitle"></h2>
+      <div class="note" id="troubleIntro" style="margin-bottom:10px"></div>
+      <div class="scenbtns troublebtns" id="troubleBtns"></div>
+    </div>
+  </section>
+
+  <!-- ===== ③ tips & explanations ===== -->
+  <section class="view" id="viewTips" role="tabpanel">
+    <div class="card" id="explainCard">
+      <h2 id="explainTitle"></h2>
+      <div class="explainSec">
+        <h3 id="secDiagTitle"></h3>
+        <div class="note" id="diagNote"></div>
+        <div class="legend">
+        <span><i style="background:#e63946"></i><span id="legArt">血液(脱血側)</span></span>
+        <span><i style="background:#2563eb"></i><span id="legVen">血液(返血側)</span></span>
+        <span><i style="background:#10b981"></i><span id="legDial">透析液</span></span>
+        <span><i style="background:#00b4d8"></i><span id="legSubst">補充液</span></span>
+        <span><i style="background:#f59e0b"></i><span id="legFilt">正味濾過</span></span>
+      </div>
+        <div class="glossary" id="glossaryBox">
+        <span><b>PBi</b><span id="glPBi">=ダイアライザ入口圧(血液側)。表示の有無は機種による</span></span>
+        <span><b>PBo</b><span id="glPBo">=静脈圧(ダイアライザ出口)。このモデルでは静脈チャンバ圧をPBoとして近似しており、センサー位置や回路の高低差、機種ごとの補正により実機の「VP」と厳密に同じとは限らない</span></span>
+        <span><b>PF</b><span id="glPF">=透析液圧</span></span>
+        <span><b>TMP</b><span id="glTMP">=膜を挟んだ水力学的圧較差。濾過駆動力の主要な構成要素</span></span>
+        <span><b>ΔP</b><span id="glDeltaP">=PBi−PBo(血液側だけの圧較差、TMPではない)。PBiと同様、表示の有無は機種による</span></span>
+      </div>
+        <details class="glossaryDetails" id="glossaryBox2Wrap">
+        <summary id="glossaryBox2Summary"></summary>
+        <div class="glossaryList" id="glossaryBox2">
+          <span><b>HD</b><span id="glHD">=血液透析</span></span>
+          <span><b>オンラインHDF</b><span id="glHDF">=オンライン血液透析濾過。補充液を直接血液回路に加えながら行う。前希釈＝ヘモダイアフィルタより上流（手前）で補充液を加える方式のことで、この図のように血液ポンプの後ろ・ヘモダイアフィルタの前で加えるのが一般的な回路構成です。HDFで使う血液浄化器はヘモダイアフィルタ（血液透析濾過器）と呼び、HD用のダイアライザとは区別されます。このアプリでは、HDとHDFに共通する話は「ダイアライザ」と書いています</span></span>
+          <span><b>VA</b><span id="glVA">=バスキュラーアクセス。血液透析のために作る血管の出入口（シャントなど）そのものを指す言葉で、静脈(V)とは別の略語</span></span>
+          <span><b>AVF</b><span id="glAVF">=自己血管内シャント（動静脈瘻）。代表的なVAの一種</span></span>
+          <span><b>ECUM</b><span id="glECUM">=体外限外濾過法。拡散をほとんど使わず、濾過だけで除水する方法</span></span>
+          <span><b>せん断速度</b><span id="glShear">=血液が壁面付近で受ける流れのずれの速さ。高いほど目詰まり層（濃度分極）の形成が抑えられる方向に働く</span></span>
+          <span><b>濃度分極</b><span id="glConcPol">=血漿蛋白などの溶質が膜表面近くに濃縮する現象。目詰まりの一種</span></span>
+          <span><b>密閉容量型除水制御機構</b><span id="glUfControl">=装置が除水量を指示どおり一定に保つよう、透析液側の圧を自動調整する仕組み</span></span>
+        </div>
+      </details>
+      </div>
+      <div class="explainSec">
+        <h3 id="formulaTitle">TMPの計算式</h3>
+        <div class="note" id="formulaNote"></div>
+        <div class="compare" id="tmpCompare" style="margin-top:8px"></div>
+        <details class="glossaryDetails" id="formulaCompareWrap" open>
+        <summary id="formulaCompareSummary"></summary>
+        <div class="glossaryList" id="formulaCompareList">
+          <div class="fcRow"><span class="fcLabel" id="fcLabel2"></span><span class="fcVal" id="fcVal2"></span></div>
+          <div class="fcRow"><span class="fcLabel" id="fcLabel3"></span><span class="fcVal" id="fcVal3"></span></div>
+          <div class="fcRow"><span class="fcLabel" id="fcLabel4"></span><span class="fcVal" id="fcVal4"></span></div>
+          <div class="note" id="formulaCompareNote" style="margin-top:4px"></div>
+        </div>
+      </details>
+        <div class="hiddenCtl">
+          <button id="fmlSimpleBtn" class="active" aria-pressed="true" onclick="setFormula('simple')"></button>
+          <button id="fmlAcademicBtn" aria-pressed="false" onclick="setFormula('academic')"></button>
+        </div>
+      </div>
+      <div class="explainSec">
+        <h3 id="secMembTitle"></h3>
+        <div class="note" id="membraneNote"></div>
+      </div>
+      <div class="explainSec">
+        <h3 id="secFiltTitle"></h3>
+        <div class="note" id="internalFiltIntro" style="margin-bottom:6px"></div>
+        <div class="note" id="internalFiltNote"></div>
+      </div>
+    </div>
+    <div class="card" id="tipsCard">
+      <h2 id="tipsTitle">豆知識</h2>
+      <div id="tipsListWrap"></div>
+      <div class="tipsClosing" id="tipsClosing">
+        <h3 id="tipsClosingTitle"></h3>
+        <div class="tipsClosingBody" id="tipsClosingBody"></div>
+      </div>
+      <div class="refs" id="refsBox"></div>
+      <div class="credit" id="creditLine"></div>
+    </div>
+  </section>
+</main>
+<div class="tipModal" id="tipModal" style="display:none" onclick="if(event.target===this) closeTipModal()">
+  <div class="tipModalBox" role="dialog" aria-modal="true">
+    <button class="tipModalX" id="tipModalX" onclick="closeTipModal()" aria-label="close">✕</button>
+    <div id="tipModalBody"></div>
+    <button class="pill" id="tipModalAll" style="margin-top:12px"></button>
+  </div>
+</div>
+<script>
+  // ===== 版番号と、開いたときの最新版チェック =====
+  // アプリを直したら、この版番号を必ず上げる（例 2026-12-10a → 2026-12-10b）
+  const APP_VERSION = '2026-12-11z';
+  (function checkForNewerVersion(){
+    if (location.protocol === 'file:') return;          // 手元のファイルを直接開いたときは確認しない
+    fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
+      .then(r => (r.ok ? r.text() : ''))
+      .then(txt => {
+        const m = txt.match(/APP_VERSION = '([0-9a-z-]+)'/);
+        if (!m || m[1] === APP_VERSION) return;
+        try {
+          if (sessionStorage.getItem('tmpsim-update-tried') === m[1]) return;
+          sessionStorage.setItem('tmpsim-update-tried', m[1]);
+        } catch (e) { return; }
+        location.replace(location.pathname + '?v=' + m[1] + location.hash);
+      })
+      .catch(() => {});
+  })();
+
+  // ===== 不具合・ご意見フォーム：その時の状態を1つ目の欄に自動で書き込んで開く =====
+  const FEEDBACK_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSeFubPbCMs8x3hFxMKXE5KsN56Ke3uGzG4L-SAMbI5nE-nPog/viewform';
+  const FEEDBACK_ENTRY_STATE = 'entry.1799182697';   // 「アプリと状況（自動入力）」欄
+  function openFeedbackForm(ev){
+    let text;
+    try {
+      const s = computeState();
+      const ua = navigator.userAgent;
+      const device = /iPhone|iPad|Android|Mobile/i.test(ua) ? 'スマホ/タブレット' : 'PC';
+      const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : 'その他';
+      text = [
+        `動かしてわかるTMP v${APP_VERSION}`,
+        `式: ${formulaMode} / 言語: ${lang}`,
+        `QB=${s.QB} 下流抵抗=${s.downstream}% 凝固=${s.fouling}% UFR=${s.UFR} HDF=${s.HDF}`,
+        `PBi=${fmt(s.PBi)} PBo=${fmt(s.PBo)} PF=${fmt(s.PF)} TMP(簡易)=${fmt(s.TMPsimple)} TMP(学会)=${fmt(s.TMPacademic)} TMP(4点)=${fmt(s.TMPfourpoint)}`,
+        `端末: ${device} / ${browser} / 画面 ${window.innerWidth}x${window.innerHeight}`
+      ].join('\n');
+    } catch (e) {
+      text = 'v' + APP_VERSION + '（状態の取得に失敗）';
+    }
+    const url = FEEDBACK_FORM + '?usp=pp_url&' + FEEDBACK_ENTRY_STATE + '=' + encodeURIComponent(text);
+    window.open(url, '_blank', 'noopener');
+    if (ev) ev.preventDefault();
+    return false;
+  }
+
+/* ============== i18n ============== */
+const LANGS = {
+  ja: {
+    appTitle:"動かしてわかるTMP", appSub:"— 透析の圧力を動かして体感する",
+    diagTitle:"回路図と圧力", lblPatient:"患者", lblPump:"血液ポンプ (QB)",
+    lblDialyzer:"ダイアライザ(膜)",
+    lblChamber:"静脈チャンバ", lblChamberVP:"(PBo＝実機の静脈圧VP相当)", lblDsRes:"下流抵抗/VA(シャント)狭窄",
+    lblDFluid:"透析液供給", lblDrain:"排液",
+    lblSubst:"補充液(前希釈)", lblNetFilt:"正味濾過(膜通過)",
+    lblFiltNet:"膜を通る正味濾過:", lblFiltPatient:"患者からの正味除水:",
+    diagNote:"※回路の形はわかりやすさ優先の模式図です。実機の弁配置とは異なります。",
+    svgDiagramTitle:"血液透析の回路図と圧力モニタリング",
+    svgDiagramDesc:"血液ポンプ・ダイアライザ・静脈チャンバを通る回路図で、ダイアライザ入口圧PBi・静脈圧PBo・透析液圧PF・TMPの値がスライダー操作に応じてリアルタイムに変化します。同じ数値はこのページ内のテキストとしても読み上げられます。",
+    scrollHint:"⟷ 横にスクロールして全体を表示",
+    glossaryBox2Summary:"その他の専門用語の解説を見る（HD・オンラインHDF・VAなど8項目）",
+    legArt:"血液(脱血側)", legVen:"血液(返血側)", legDial:"透析液", legSubst:"補充液", legFilt:"正味濾過",
+    lblConsoleTitle:"TMPモニタリング・ステージ", lblAvf:"AVFシャント",
+    glPBi:"=ダイアライザ入口圧(血液側)。表示の有無は機種による", glPBo:"=静脈圧(ダイアライザ出口)。このモデルでは静脈チャンバ圧をPBoとして近似しており、センサー位置や回路の高低差、機種ごとの補正により実機の「VP」と厳密に同じとは限らない", glPF:"=透析液圧", glTMP:"=膜を挟んだ水力学的圧較差。濾過駆動力の主要な構成要素",
+    glDeltaP:"=PBi−PBo(血液側だけの圧較差、TMPではない)。PBiと同様、表示の有無は機種による",
+    glHD:"=血液透析", glHDF:"=オンライン血液透析濾過。補充液を直接血液回路に加えながら行う。前希釈＝ヘモダイアフィルタより上流（手前）で補充液を加える方式のことで、この図のように血液ポンプの後ろ・ヘモダイアフィルタの前で加えるのが一般的な回路構成です。HDFで使う血液浄化器はヘモダイアフィルタ（血液透析濾過器）と呼び、HD用のダイアライザとは区別されます。このアプリでは、HDとHDFに共通する話は「ダイアライザ」と書いています",
+    glVA:"=バスキュラーアクセス。血液透析のために作る血管の出入口（シャントなど）そのものを指す言葉で、静脈(V)とは別の略語", glAVF:"=自己血管内シャント（動静脈瘻）。代表的なVAの一種",
+    glECUM:"=体外限外濾過法。拡散をほとんど使わず、濾過だけで除水する方法", glShear:"=血液が壁面付近で受ける流れのずれの速さ。高いほど目詰まり層（濃度分極）の形成が抑えられる方向に働く",
+    glConcPol:"=血漿蛋白などの溶質が膜表面近くに濃縮する現象。目詰まりの一種", glUfControl:"=装置が除水量を指示どおり一定に保つよう、透析液側の圧を自動調整する仕組み",
+    otherAppTxt:"返血アプリ", otherAppTitle:"血液透析 返血・抜針・止血シミュレーターへ",
+    scenTitle:"シナリオを試す",
+    formulaTitle:"TMPの計算式",
+    fmlSimple:"簡易式（静脈圧 − 透析液圧）",
+    fmlAcademic:"学会式（(PBi+PBo)/2 − 透析液圧）",
+    formulaNote:"※「学会式」は日本透析医学会学術委員会の委員会報告「血液浄化器の性能評価法2012」に基づく呼び名で、学会誌に載った個々の研究報告とは別物です。本来はダイアライザの性能評価（ベンチテスト）用に定義された式という点は、下の豆知識②で補足しています。",
+    formulaAutoSwitchNote:"（この解説は学会式の数値で書かれているため、このシナリオでは学会式で表示しています。「初期値に戻す」で簡易式に戻ります）",
+    formulaCompareSummary:"計算方式によるTMPの違いを比較（タップで開閉）",
+    fcLabel2:"2点式（簡易式＝PBo−PF）", fcLabel3:"3点式（学会式＝(PBi+PBo)/2−PF）", fcLabel4:"4点式（理論上の真のTMP＝(PBi+PBo)/2−(PDi+PDo)/2）",
+    formulaCompareNote:"一部の市販装置では、このうち2点式に近い計算（例：日機装の一部機種）や3点式に近い計算（例：東レの一部機種）が採用されていると言われますが、具体的な実装は機種やソフトウェアのバージョンで異なるため、ここでは式のタイプとして扱っています。4点式は透析液側も入口圧(PDi)・出口圧(PDo)を別々に使う本来の方式ですが、このアプリにはPDiを測る仕組みがないため、PDoをこれまでのPFと同じ値とみなし、PDiはPDoよりやや高い値と仮定した簡略化モデルで計算しています。実機の値を再現するものではありません。",
+    sliderTitle:"操作パネル",
+    lblQB:"血流量 QB", lblDownstream:"下流抵抗・VA(シャント)狭窄", lblFouling:"膜内の凝固・目詰まり",
+    lblMembrane:"膜の種類", membLowflux:"旧式・低flux膜", membHpm:"現代・ハイパフォーマンス膜(HPM)",
+    membraneNote:"同じ目詰まり度合いでも、膜の種類によってTMPへの跳ね返り方は大きく異なります。現代のハイパフォーマンス膜は水を通しやすいため、中空糸の目詰まりが進んでもTMPの上昇はかなり緩やかで、通常のHDでは気づきにくいことがあります（「シナリオ・問題」タブのSTEP 2「ダイアライザ内で凝固・目詰まりが進む」でも切り替えて比べてみてください）。",
+    lblUFR:"除水速度", lblHDF:"オンラインHDF補充速度（前希釈）",
+    resetBtn:"⟲ 初期値に戻す",
+    tipsTitle:"豆知識",
+    unitQB:"mL/分", unitPct:"%", unitUFR:"mL/時", unitHDF:"L/時",
+    stepHeadings:["Step 1: 基本原理","Step 2: 現場のアラーム対応","Step 3: 応用（補充液・血流量の変化）"],
+    scen: [
+      {step:1, name:"まずは基本：圧差が水を押し出す", set:{ufr:1400}, text:"これが一番単純な原理です。除水速度だけを上げると、血液側の圧（PBi・PBo）はほとんど動かず、透析液圧（PF）だけが下がります。つまり血液側とPF側の圧差（TMP）がその分だけ広がり、この圧差（水力学的な力）が濾過を押し出す主な力になります（血漿膠質浸透圧など他の力も関わりますが、このアプリではこの水力学的な圧差だけを扱います）。ECUM（体外限外濾過法）のように拡散をほとんど使わず濾過だけで除水する場合も仕組みは同じで、血液側をPF側より高い圧に保つ（＝PF側を相対的に陰圧にする）ことで水が押し出されます。まずこの「圧差＝濾過力」を見てから、他のシナリオで「圧が上がってもTMPが上がるとは限らない」というひねりを見ていきます。"},
+      {step:2, name:"返血針先端の閉塞・静脈チャンバより患者側の回路キンク", set:{downstream:100}, text:"静脈圧（VP）が急上昇する一方でTMPはほとんど変わらない――新人スタッフが現場で最も遭遇しやすいアラームパターンの一つです。これは静脈圧の測定点（静脈チャンバ）より患者側で抵抗が上がる場合の挙動で、返血針先端が血管壁に当たっている、静脈チャンバより先で回路がキンクしている、VAの返血側に狭窄がある、といった場面がこれにあたります。装置の圧力限界内で設定流量を維持できている間は、入口圧（PBi）・静脈圧（PBo）がそろって底上げされ（このモデルではどちらも約100mmHg上昇）、透析液圧（PF）もこれに追随するためTMPは簡易式・学会式どちらでもほぼ変わりません。「PBi・PBoは上がっているのにTMPは正常範囲」は、まず下流（針先・回路・VA）を確認する手掛かりになります（これだけで膜側の問題を完全に除外できるわけではありません）。測定点より手前（ダイアライザ〜静脈チャンバ間）のキンクや、脱血側の狭窄は、圧の現れ方が異なるため別物です。"},
+      {step:2, name:"ダイアライザ内で凝固・目詰まりが進む", set:{fouling:100}, text:"このスライダーは「中空糸内腔の凝血（血液側の流れが詰まる）」と「膜表面の目詰まり（濾過のしにくさが増す）」という、本来は別々の現象をまとめて1つとして動かしています。前者は主に血液側の圧較差ΔP・入口圧PBiを押し上げ、後者は同じ濾過量に必要なTMPそのものを押し上げます。この教材ではどちらも同時に強く進む設定になっているため、入口圧（PBi）も透析液圧（PF）の低下も連動して大きく動きますが、実際の臨床では「ΔPは上がったのにTMPはあまり変わらない（内腔の凝血が主体）」「ΔPは目立たないのにTMPだけ上がる（膜の目詰まりが主体）」という食い違いが起こり得ます。簡易式はPBiを含まないため、内腔の凝血が主体のケースでは変化を十分にとらえられないことがある点に注意してください。前のシナリオ（返血針先端の閉塞・回路キンク）と比べると、あちらはPBi・PBoはそろって上がってもTMPは変わらない、こちらはTMPそのものが動く、という違いに注目してください。"},
+      {step:3, name:"オンラインHDFで補充液を増やす", set:{hdf:18}, focusFormula:"academic", text:"前希釈オンラインHDFで補充液の流量を増やすと、膜を通過させる総流量（除水＋補充液）が増えるため、学会式のTMPが上がります。静脈圧はほとんど変化しませんが、ヘモダイアフィルタ入口圧がやや上昇し、透析液圧は低下します。資料にある「静脈圧は変化せずTMPが増加する」という現象です。（前希釈では血液ポンプの後ろで補充液を加えるため、ヘモダイアフィルタへの入口側の流量はQB＋補充流量に増えますが、膜を通して補充量相当がろ過されて抜けるため、静脈チャンバ側に戻る出口流量はおおむねQBに近い値へ戻ります。このモデルで静脈圧PBoに補充速度を反映させていないのは、この構造を踏まえた簡略化です）"},
+      {step:3, name:"血流量を上げる（HDのみ）", set:{qb:300,hdf:0}, focusFormula:"academic", text:"通常のHDでは、血流量を上げるとダイアライザ出口圧（PBo）・入口圧（PBi）はどちらも上がります（血液側の流れの抵抗が増えるため）。2016年の報告の条件とこの教材モデルでは、それでも学会式TMPはむしろ下がります（40→25mmHg）――これは普遍的な装置則ではなく、あくまでその条件下での観察です。この教材モデルでは、血流量上昇によってダイアライザ内のせん断速度が上がり、膜の目詰まり層（濃度分極）の形成が抑えられる効果を、学会式TMPを下げる項として直接組み込んでいます。密閉容量型除水制御機構（除水量を一定に保つ仕組み）により、透析液圧（PF）は血液側圧の上昇を追いかけてかなり上昇しますが（75→117.5mmHg）、PFの上昇幅は血液側圧の上昇幅よりもさらに大きく、その差の分だけ血液側とPFの差（TMP）自体は縮みます。「血液側の圧もPFも両方上がっているのにTMPは下がる」という一見ややこしい動きの主役は、PF側の調整そのものというより、せん断速度上昇による目詰まり抑制効果だということを意識してください。"},
+      {step:3, name:"血流量を上げる（前希釈オンラインHDF）", set:{qb:100,hdf:18}, set2:{qb:250,hdf:18},
+       nextLabel:"次へ：血流量を250 mL/分まで上げる", backLabel:"比較前（血流量100 mL/分）に戻る",
+       text:"まずは比較の基準点です：前希釈オンラインHDF・補充速度18L/時のまま、血流量100mL/分（学会式88.6mmHg・簡易式75.7mmHg）。下のボタンで血流量を250mL/分まで上げてみましょう。",
+       text2:"補充速度18L/時を固定したまま血流量を100→250まで上げると、学会式は88.6→96.7mmHgで上昇するのに簡易式は75.7→72.6mmHgで低下します――同じ血流量の変化なのに、計算式によってTMPの動く向きが逆になるのです。これが2016年の日本透析医学会雑誌の報告（49巻2号）が指摘した、前希釈オンラインHDFでの式依存の逆転現象で、報告の観察範囲（血流量100〜250mL/分）にそのまま収まっています。"}
+    ],
+    internalFiltSummary:"詳細ビュー：ダイアライザ内の内部濾過・逆濾過を見る（タップで開閉）",
+    internalFiltIntro:"ここまでのモデルは「ダイアライザ全体で1つのTMP」として扱ってきましたが、実際には血液側の圧は入口から出口にかけて下がり、透析液側の圧も（逆向きの流れとして）変化するため、濾過の向きはダイアライザ内の場所によって異なり得ます。シミュレーター画面の「膜の中（内部濾過）」の図は、繊維の長さ方向（入口→出口）に沿って血液側・透析液側の圧を直線でつないだ簡易モデルです。",
+    internalFiltScrollHint:"⟷ 横にスクロールして全体を表示",
+    internalFiltSvgTitle:"ダイアライザ内の血液側・透析液側 圧力プロファイル（簡易モデル）",
+    internalFiltSvgDesc:"横軸がダイアライザの繊維の長さ方向（左が血液入口・透析液出口側、右が血液出口・透析液入口側）、縦軸が圧力です。血液側の線と透析液側の線の上下関係が入れ替わる場所があれば、そこから先は逆濾過（透析液→血液）が生じています。",
+    ifLegFilt:"正味濾過（血液→透析液）", ifLegBackfilt:"逆濾過（透析液→血液）",
+    ifAxisBloodIn:"血液入口", ifAxisBloodOut:"血液出口", ifAxisDialOut:"透析液出口", ifAxisDialIn:"透析液入口",
+    ifCrossLabel:"向きが反転",
+    ifCalloutBackfilt:"現在の条件では、出口側付近で逆濾過（透析液→血液）が生じています。",
+    ifCalloutNone:"現在の条件では、全域で血液→透析液の向き（逆濾過なし）です。",
+    internalFiltNote:"※この図は繊維の長さ方向の圧力変化を直線でつないだ簡易モデルで、実際の流体力学的シミュレーションではありません。除水速度が低く血流量が高い設定（Step3の「血流量を上げる（HDのみ）」シナリオなど）で、出口側の逆濾過が現れやすくなります。",
+    troubleTitle:"トラブルシューティングに挑戦",
+    troubleIntro:"ボタンを押すと数値だけが変わります。PBi・PBo・PF・TMPのパターンから原因を予想してから「原因を見る」を押してみてください。",
+    troubleRevealShow:"🔍 原因を見る", troubleRevealHide:"隠す",
+    trouble: [
+      {name:"静脈チャンバー凝固", set:{downstream:75},
+       text:"静脈チャンバ内で凝固が進むと、チャンバより先（患者側）の流れが狭くなるため、入口圧（PBi）・静脈圧（PBo）がそろって底上げされます。一方、濾過の駆動力であるTMP（簡易式・学会式とも）はほとんど変わりません。実はこのパターンは、Step 2のシナリオ「返血針先端の閉塞・静脈チャンバより患者側の回路キンク」と数値の上では区別がつきません――どちらも静脈圧の測定点より患者側で抵抗が上がる、という点で同じ効き方をするためです。数値だけで切り分けようとせず、実際にチャンバを目で確認する（凝血が見える、満たされ方がおかしい）ことが決め手になります。"},
+      {name:"中空糸ファウリング", set:{fouling:90},
+       text:"中空糸内腔の凝血・膜表面の目詰まりが進むと、入口圧（PBi）がやや上昇し、透析液圧（PF）が下がるため、TMP（簡易式・学会式とも）がはっきり上昇します。静脈圧（PBo）はほぼ変わりません。「PBoは正常なのにTMPが上がっている」は、下流側ではなく膜側を疑う典型的なサインです（Step 2のシナリオ「ダイアライザ内で凝固・目詰まりが進む」と同じ仕組みです）。なお、この上昇幅は操作パネルの「膜の種類」設定にも左右されます。現代のハイパフォーマンス膜（HPM）を選んだ状態でこのボタンを押すと、同じ目詰まり度合いでもTMPの上昇はかなり緩やかになります――実際の臨床で、現代の膜だと進行中の目詰まりに気づきにくい一因です。"},
+      {name:"透析液カプラ半刺さり（透析液側閉塞）", set:{dsOcclusion:60},
+       text:"この教材では、透析液側の流路に独立した抵抗パラメータを持たせていないため、密閉容量型除水制御機構（指示どおりの除水量を保とうとする仕組み）が透析液圧を押し広げてTMPを押し上げる、という形で簡略化して再現しています。注目してほしいのは、入口圧（PBi）・静脈圧（PBo）・ΔPが基準値から一切動かないのに、TMP（簡易式・学会式とも）だけが上がる点です。血液側の数値がすべて正常なまま濾過側の指標だけが動くのは、血液側や膜そのものではなく透析液側（カプラの緩み・閉塞など）を疑う強い手がかりになります。"},
+      {name:"後希釈HDFの過剰補液", set:{postDilutionRate:14},
+       text:"このアプリは前希釈オンラインHDFしかモデル化していませんが、後希釈（ヘモダイアフィルタを通過した後の血液に補充液を加える方式）で補充液量が過大になると、濾過によってすでに濃縮された血液がさらに濃縮され、血液側の粘度・抵抗が上がります。ここでは入口圧（PBi）とΔPが上昇し、TMP（簡易式・学会式とも）も上昇する、という形で簡略化して再現しています。この数値パターンだけでは中空糸ファウリングとはっきり区別できない場合があります――実際の鑑別では、そもそも後希釈HDFを行っているかという治療条件や、設定変更のタイミングと症状出現が一致するかどうかが決め手になります。後希釈は前希釈よりも補充液量の上限がかなり低く設定されるのは、まさにこの血液濃縮のリスクのためです。"}
+    ],
+    tipTagTextbook:"📖 教科書の建前（一般論）",
+    tipTagReality:"🏥 臨床現場のリアル（本音）",
+    tipDemoLabel:"▶ シミュレーターでこの現象を再現する",
+    hintArrowLabel:"豆知識へ →",
+    hintBackfilt:"💡 出口側で逆濾過が起きています！",
+    hintFormulaGap:"💡 計算式によって数値がかなり違って見えています",
+    hintHpmNoRise:"💡 これが現代のHPM膜の罠！目詰まりが進んでもTMPはほとんど動きません",
+    hintDownstreamOnly:"💡 血液側の圧は上がっていますが、TMPはほぼ変わっていません",
+    hintUfrZero:"💡 除水速度をゼロにしても、TMPはゼロになりません",
+    tips:[
+      { strong:"💡 豆知識：これ、実際の臨床で何に使うの？",
+        textbook:"教科書的には「TMPは膜を挟んだ圧較差を示す数値」という説明で終わりがちですが、それだけでは「結局、臨床で何に使うものなのか」には答えていません。",
+        reality:"TMPは主にこの4つの場面で使われています。①同じ条件下でじわじわ上昇するトレンドから、ダイアライザ内の凝固・目詰まりを早期に見つける。②過大な膜間圧や濾過異常を検出する安全監視として、ポンプを止める判断材料になる（血液漏れそのものは別の血液漏れ検出器で見ており、TMP警報＝血液漏れの検出、ではありません）。③残血の様子・ダイアライザや静脈チャンバ内の凝血・治療経過など他の所見と合わせて、ヘパリンなど抗凝固量を次回調整する材料の一つにする（TMP単独で決める指標ではありません）。④アラームが鳴ったとき、「下流側（穿刺針の向き・回路の屈曲・VA狭窄など）」と「膜そのものの目詰まり」のどちらが原因かを切り分ける。このアプリでΔP（血液側だけの圧較差）とTMP（膜を挟んだ差）をあえて分けて表示しているのは、④の切り分けをそのまま体験できるようにするためです。具体的な正常値・警報域の数値は機種・モード・計算式・膜で大きく異なるため、ここでは示しません。必ず使用する装置の添付文書・取扱説明書で確認してください。",
+        demo:{set:{downstream:70}} },
+      { strong:"💡 豆知識：「TMPの絶対値には意味がない」は言い過ぎ",
+        textbook:"「TMPの絶対値そのものに意味はなく、見るべきはトレンドだけ」という言い方をされることがあります。",
+        reality:"実機のTMP上限警報は絶対値そのもので判定していますし、同じ機種・同じ計算式で見ている限り、絶対値も膜への圧負荷や安全域の目安として使われています。本当に意味が薄いのは、計算式が違う数値同士をそのまま比べること、あるいは他施設・他機種の数値とそのまま比べることです。TMPの計算式は実は1つではなく（学会式：(PBi+PBo)/2 − PF、簡易式：PBo − PFなど）、同じ患者・同じ瞬間でも式が違えば数値は変わるため、「このアプリの40mmHgと実機の40mmHgが同じ意味を持つ」とは限りません。実際の運用では、式と機種をそろえた上での絶対値（警報との距離）とトレンド（じわじわ上がる/急に上がる）の両方を見ています。",
+        demo:null },
+      { strong:"💡 豆知識：式による見え方のズレは、血流量変更時だけではない",
+        textbook:"「同じ条件で経時的に見ていれば、TMPの数字はそのまま比較できる」と思われがちですが、",
+        reality:"除水速度・補充速度（前希釈OHDF）・治療モードの変更、ダイアライザの交換、血液濃縮の進行、圧力の測定点の違いなど、何かが変わった瞬間は「同じ条件での経時変化を見ていれば安心」という前提そのものが崩れるため、計算式の選び方次第で同じ変化でもTMPの見え方が変わり得ます。日本透析医学会雑誌49巻2号（2016年）の報告は、PBi・PBo・透析液側入口圧・出口圧の4点から5種類の計算式でTMPを算出して比較し、とくに血流量を変化させたときの挙動（上がる/下がる）がPBiを式に含めるかどうかで変わることを示しました（具体的な数値は前の「血流量を上げる（前希釈オンラインHDF）」の説明を参照）。本アプリの「学会式」「簡易式」の違いは、この論点の簡易な再現にすぎません。なお「学会式」はこのアプリ独自の呼び名で、出典は2016年のこの短報（個々の研究者による報告）ではなく、日本透析医学会学術委員会がまとめた委員会報告「血液浄化器の性能評価法2012」です。もともと血液浄化器の性能評価条件（ベンチテスト）のために定義されたものであり、日常の装置表示に対して学会が公式に推奨している式というわけではありません。また元の式自体も厳密には透析液側の入口圧・出口圧の平均と（条件によっては）血漿膠質浸透圧を使っており、このアプリの透析液圧PF（1点のみ）とは完全には一致しません。ここでは「PBi・PBo・PFの3点を使う近似」という程度の意味で使っています。",
+        demo:{set:{ufr:900}} },
+      { strong:"💡 豆知識：このアプリの数値は実機の値そのものではありません",
+        textbook:"シミュレーターと銘打っているからには、「表示されている圧力やTMPの数値は実機の挙動をそのまま再現したもの」と思われるかもしれません。",
+        reality:"圧力の基準値・各要因の影響度は、資料に書かれている変化の向き（上がる/下がる/変わらない）を再現するための仮の数値です。このアプリの透析液圧（PF）は、先に決めた「学会式TMPの目標値」から逆算して表示しているため、学会式のTMPは常に狙いどおりの値に一致します――実測値を積み上げる物理シミュレーターというより、方向性を説明するための定性的モデルだと考えてください。また、除水速度を0にしても学会式TMPは30mmHgほど残ります。実際に濾過を押し出す力には血漿膠質浸透圧なども関わっており、ここで表示しているTMPは水力学的な圧較差だけのモデル値であるためで、「TMPがあるのに水が動かない」という矛盾ではありません。実際の警報閾値や圧力の絶対値は機種・施設によって異なるため、具体的な数値は使用する装置の添付文書・取扱説明書を確認してください。",
+        demo:{set:{ufr:0}} },
+      { strong:"💡 豆知識：なぜ若手スタッフはTMPを見ないのか",
+        textbook:"「TMPはダイアライザの状態を監視する基本パラメータであり、血液透析に携わるスタッフなら誰でも日常的にチェックするべき数値」というのが、教科書的な位置づけです。",
+        reality:"実際にはTMPへの注目度は世代によってかなり差があります。1980〜90年代ごろ、除水がまだ手動制御だった時代には、技士が除水量に応じてTMPを手計算し、圧力を手動で調整する場面がありました――TMPは「見る」というより「操作して作る」対象だったわけです。現在主流の装置は除水速度を自動で一定に保つ機構（密閉容量型除水制御機構など）を内蔵しており、指示した除水量を装置側が守ってくれるため、通常のHDを運転中にTMPを逐一確認する必要はほとんどなくなりました。その結果、「とりあえずV圧とA圧（静脈圧・動脈圧）だけ見ていれば回路の異常は分かる」という運用文化に変わった施設も少なくありません。TMPが完全に不要になったわけではありませんが（「シナリオ・問題」タブのSTEP 2「ダイアライザ内で凝固・目詰まりが進む」などを参照）、見る理由や見るタイミングそのものが時代とともに変わった、というのが実際のところです。",
+        demo:null },
+      { strong:"💡 豆知識：目詰まりの主役はTMPではなくV圧?",
+        textbook:"「ダイアライザの中空糸が目詰まりすれば、TMPがじわじわ上がってそれを教えてくれる」というのが一般的な理解です。",
+        reality:"現代のハイパフォーマンス膜（HPM）はきわめて透水性が高いため、通常のHD条件では中空糸の半分近くが詰まったとしても、TMPの上昇はせいぜい10〜30mmHg程度にとどまることが多く、普段の数値の揺らぎに紛れて気づきにくいのが実情です（この違いはシミュレーター画面の操作パネルにある「膜の種類」と目詰まり率を実際に動かして比べてみてください）。実際の回路トラブルでは、むしろ静脈チャンバーや返血針側の方が先に異常を示すことが多く、V圧（静脈圧）の方がTMPより鋭敏な警告サインになりがちです。TMPが本当に主役級の監視パラメータになるのは、濾過量そのものが大きく膜間圧較差への依存度が高いオンラインHDFのような治療モードにおいてで、通常のHDでは脇役にとどまりやすい、というのが実際のところです。",
+        demo:{set:{fouling:80}, membrane:'hpm'} },
+      { strong:"💡 豆知識：「500mmHgまでOK」は、よその機種の話かもしれない",
+        textbook:"添付文書に書かれた「TMP上限◯◯mmHg」という基準値は、装置やメーカーが変わってもそのまま使えそうに見えます。",
+        reality:"実際には、同じ患者・同じ目詰まり具合でも、採用している計算式が「2点式（静脈圧−透析液圧。日機装の一部機種などで採用されているといわれる方式）」か「3点式（(入口圧+静脈圧)/2−透析液圧。東レ・ニプロの一部機種などで採用されているといわれる方式）」かによって、表示される数値や目詰まり進行時の上昇幅（ΔTMP）が数十〜100mmHg規模でずれることがあります（「豆知識・解説」タブの「解説」にある「計算方式によるTMPの違いを比較」で、同じ条件のまま2点式・3点式・4点式を並べて確認できます）。つまり、他院や他機種の「このくらいまでは様子見、このくらいで交換」という経験則や、添付文書に書かれた500mmHgのような基準値を、計算式の異なる自施設の装置にそのまま転用することはできません。基準にできるのは、あくまで自施設の機種・計算式における絶対値とトレンドです。",
+        demo:{set:{qb:300,hdf:0}} },
+      { strong:"💡 豆知識：TMPは「ΔBVの代わり」にはならない",
+        textbook:"除水が進んで血液が濃縮されれば血液粘度が上がり、それに伴ってTMPも理論上は上昇するため、TMPを見ていればΔBV（循環血液量変化率）の動きもある程度わかりそうに思えます。",
+        reality:"実際には、TMPは膜のファウリング（目詰まり）の影響を強く受けるノイズの多い指標で、血液濃縮という一つの要因だけを取り出して読み取るには不向きです。むしろ使い方としては逆方向の切り分けの方が実用的です――ΔBVモニタがある環境では、「ΔBVは順調に下がっている（＝除水に伴う血液濃縮は想定どおり）のに、TMPだけがじわじわ上昇している」という組み合わせを、血液濃縮以外の要因、つまり純粋な膜の目詰まりが進行しているサインとして切り分けられます。TMP単独を血液濃縮の代用にしようとせず、ΔBVが測れる環境ではそちらを本来の目的に使い、TMPは目詰まりなど膜側の変化を見るためのものと役割分担して捉える方が実態に合っています。",
+        demo:null },
+      { strong:"💡 豆知識：TMPがマイナスに振れたら、何が起きている?",
+        textbook:"TMPは「ダイアライザ全体で、血液側から透析液側へ水を押し出す向きの圧較差」というのが基本のイメージです。",
+        reality:"ただしこれはダイアライザ全体を1点に単純化した場合の話で、実際には血液側の圧は入口から出口にかけて下がり、透析液側の圧も（逆向きの流れとして）変化するため、濾過の向きはダイアライザ内の場所によって異なり得ます。除水速度が低く血流量が高い条件などでTMP（全体平均）がマイナスに振れるときは、ダイアライザの前半では通常どおり血液側から透析液側へ濾過が起きている一方、後半では透析液側から血液側へ水が逆流する「逆濾過（バックフィルトレーション）」が生じているサインです（シミュレーター画面の「膜の中（内部濾過）」で、実際にどのあたりで向きが反転するかを視覚的に確認できます）。逆濾過自体はオンラインHDFなどで意図的に利用される現象でもあり、それ自体が即座に異常というわけではありませんが、通常のHDでTMP（全体平均）がマイナスになるような条件は稀で、起きていれば回路や設定を見直す手がかりになります。",
+        demo:{set:{qb:300,hdf:0}, openInternalFilt:true} }
+    ],
+    tipsClosingTitle:"結びに：なぜ今でもTMPを理解する意味があるのか",
+    tipsClosingBody:[
+      "ここまでの9つの豆知識は、個別に読むとバラバラな指摘に見えるかもしれませんが、並べてみると実は一つの方向を向いています――TMPという「数字そのもの」への信頼は、かなり限定的にしか成り立たない、という点です。絶対値は機種・計算式が変われば比較できず、現代のハイパフォーマンス膜は目詰まりが進んでもTMPをほとんど動かさず、回路トラブルはむしろV圧の方が先に教えてくれ、TMPが本当に主役になるのはオンラインHDFのような場面に限られます。",
+      "それでも、TMPを理解しておく意味は消えていません。理由は二つあります。一つは、コンソールの制御技術の進化が、TMPを学ぶ必要性より先に進んでしまったことです（豆知識「なぜ若手スタッフはTMPを見ないのか」も参照）。現在の装置は密閉容量型除水制御機構などにより、指示した除水量を保つよう透析液圧を自動調整しています――言い換えれば、TMPをある目標値に近づけ続けることこそが、今の除水制御の正体です。本アプリの物理モデルが「目標TMPから透析液圧を逆算する」という作りになっているのも、偶然ではありません。",
+      "もう一つは、TMPを理解しないままでは、除水という現象がそもそもなぜ起きているのか、その理屈そのものが見えてこないことです。除水は「装置が指示どおりに水を引いてくれる」という結果だけを見ていれば日々の運用はできますが、その結果は常に「血液側と透析液側の圧較差（TMP）を作り出し、それによって水を押し出している」という物理現象の上に成り立っています。コンソールがその圧較差を自動で作ってくれるようになったからこそ、逆にその仕組みを意識しないまま除水という行為だけを扱ってしまう危険があります。",
+      "トラブルが起きたとき、設定を変えたとき、コンソールが普段と違う動きをしたとき――「結局、何の圧をどう動かして除水しているのか」という理屈に立ち返れるかどうかは、TMPの理解があるかどうかで大きく変わります。TMPを理解する意味は、「毎回この数値を睨んでおくこと」ではなく、「コンソールが裏側で何をしているかを説明できること」にあります。数字そのものは、現代の優秀な膜とコンソールのおかげで、普段は大人しくしていて構いません。ただ、何かがおかしくなったとき、あるいは次の世代に説明するときに、TMPという理屈に戻れること――それこそが、このアプリで一番伝えたかったことなのかもしれません。"
+    ],
+    refsBox:"参考：日本透析医学会「血液浄化器の性能評価法2012」／日本透析医学会雑誌 49(2):187-190, 2016（守上ら）／透析ケア 2026冬季増刊 第2章5「透析用監視装置」",
+    readmeTitle:"使い方・解説（GitHub）", feedbackTitle:"不具合・ご意見を送る（Googleフォーム）", feedbackTxt:"不具合報告",
+    creditLine:"BY KARIAGEPOMPADOUR · v"
+  },
+  en: {
+    appTitle:"TMP in Motion", appSub:"— feel how dialysis pressures interact",
+    diagTitle:"Circuit & Pressures", lblPatient:"Patient", lblPump:"Blood pump (QB)",
+    lblDialyzer:"Dialyzer (membrane)",
+    lblChamber:"Venous chamber", lblChamberVP:"(PBo ≈ venous pressure VP)", lblDsRes:"Downstream resistance / VA (access) stenosis",
+    lblDFluid:"Dialysate supply", lblDrain:"Drain",
+    lblSubst:"Substitution fluid (pre-dilution)", lblNetFilt:"Net filtration (membrane)",
+    lblFiltNet:"Net filtration across membrane:", lblFiltPatient:"Net fluid removed from patient:",
+    diagNote:"Schematic for clarity — valve layout differs from a real console.",
+    svgDiagramTitle:"Hemodialysis circuit diagram and pressure monitoring",
+    svgDiagramDesc:"A circuit diagram showing the blood pump, dialyzer, and venous chamber, with dialyzer inlet pressure PBi, venous pressure PBo, dialysate pressure PF, and TMP updating live as the controls change. The same values are also read out as text elsewhere on this page.",
+    scrollHint:"⟷ Scroll sideways to see the whole diagram",
+    glossaryBox2Summary:"More terms explained (HD, online HDF, VA, and 5 others)",
+    legArt:"Blood (draw side)", legVen:"Blood (return side)", legDial:"Dialysate", legSubst:"Substitution fluid", legFilt:"Net filtration",
+    lblConsoleTitle:"TMP MONITORING STAGE", lblAvf:"AVF shunt",
+    glPBi:"= dialyzer inlet pressure (blood side). Whether it's shown at all depends on the device", glPBo:"= venous pressure (dialyzer outlet). This model approximates venous-chamber pressure as PBo; sensor position, circuit height, and device-specific corrections mean it isn't always strictly identical to a real console's \"VP\"", glPF:"= dialysate pressure", glTMP:"= the hydraulic pressure gap across the membrane -- the main component of filtration's driving force",
+    glDeltaP:"= PBi−PBo (blood-side pressure drop only, not TMP). Like PBi, whether it's shown depends on the device",
+    glHD:"= Hemodialysis", glHDF:"= Online hemodiafiltration. Substitution fluid is added directly into the blood circuit; pre-dilution means it's added upstream of the hemodiafilter -- as in this diagram, the common circuit layout adds it after the blood pump and before the hemodiafilter. The blood purifier used for HDF is called a hemodiafilter, as distinct from the dialyzer used for HD; this app says \"dialyzer\" when a point applies to both HD and HDF",
+    glVA:"= Vascular access. The vessel access point created for dialysis (a shunt, etc.) itself — a different abbreviation from \"venous\" (V)", glAVF:"= Arteriovenous fistula — a native-vessel shunt, one common type of VA",
+    glECUM:"= Extracorporeal ultrafiltration method. Removes fluid by filtration alone, with little or no diffusion", glShear:"= The rate of shear flow near the membrane wall; higher shear tends to suppress formation of the fouling layer (concentration polarization)",
+    glConcPol:"= Concentration polarization — plasma proteins and other solutes concentrating near the membrane surface; a form of fouling", glUfControl:"= Closed-volume UF control — the device automatically adjusts dialysate-side pressure to hold the ordered UF rate steady",
+    otherAppTxt:"Rinseback app", otherAppTitle:"Open the Blood Return & Termination Simulator",
+    scenTitle:"Try a scenario",
+    formulaTitle:"TMP formula",
+    fmlSimple:"Simple (venous − dialysate)",
+    fmlAcademic:"Academic ((PBi+PBo)/2 − dialysate)",
+    formulaNote:"* \"Academic\" refers to a formal 2012 committee report from JSDT's own academic committee (\"Dialyzer Performance Evaluation Method 2012\") -- not an individual researcher's paper that merely appeared in the society's journal. That report originally defined this formula for bench-testing dialyzer performance; see Tip 2 below for more.",
+    formulaAutoSwitchNote:"(This explanation is written around the academic-formula numbers, so this scenario shows the academic formula. \"Reset\" returns to the simple formula.)",
+    formulaCompareSummary:"Compare TMP across formulas (tap to expand/collapse)",
+    fcLabel2:"2-point (simple = PBo − PF)", fcLabel3:"3-point (academic = (PBi+PBo)/2 − PF)", fcLabel4:"4-point (theoretical \"true\" TMP = (PBi+PBo)/2 − (PDi+PDo)/2)",
+    formulaCompareNote:"Some commercial consoles are said to use something close to the 2-point formula (e.g., some Nikkiso models) or the 3-point formula (e.g., some Toray models), but the exact implementation varies by model and software version, so this app labels them by formula type rather than by brand. The 4-point formula is the original method that uses the dialysate inlet (PDi) and outlet (PDo) pressures separately; since this app has no way to measure PDi, it treats PDo as the same value as PF used elsewhere and assumes PDi is a modestly higher, simplified estimate. It does not reproduce an actual device's readings.",
+    sliderTitle:"Controls",
+    lblQB:"Blood flow QB", lblDownstream:"Downstream resistance / VA (access) stenosis", lblFouling:"Membrane fouling/clotting",
+    lblMembrane:"Membrane type", membLowflux:"Older low-flux membrane", membHpm:"Modern high-performance membrane (HPM)",
+    membraneNote:"The same degree of fouling affects TMP very differently depending on membrane type. Modern high-performance membranes are more water-permeable, so TMP rises only mildly even as hollow-fiber fouling progresses -- which can make it easy to miss clinically under plain HD (try switching this while running the Step 2 scenario \"Dialyzer fouling / clotting progresses\" on the Scenarios tab).",
+    lblUFR:"Ultrafiltration rate", lblHDF:"Online HDF substitution rate (pre-dilution)",
+    resetBtn:"⟲ Reset",
+    tipsTitle:"Tips",
+    unitQB:"mL/min", unitPct:"%", unitUFR:"mL/h", unitHDF:"L/h",
+    stepHeadings:["Step 1: Basic Principles","Step 2: Bedside Alarm Troubleshooting","Step 3: Applied (Substitution Rate & Blood Flow Changes)"],
+    scen: [
+      {step:1, name:"Start simple: a pressure gap pushes water out", set:{ufr:1400}, text:"This is the most basic mechanism. Raising only the UF rate barely moves the blood-side pressures (PBi/PBo) — instead, dialysate pressure (PF) drops. That widens the gap between the blood side and PF (TMP), and that gap (a hydraulic force) is the main force pushing filtration across the membrane (other forces like plasma colloid osmotic pressure are involved too, but this app only models this hydraulic pressure gap). ECUM (isolated ultrafiltration, with little or no diffusion) works on exactly the same principle: keep the blood side at a higher pressure than the dialysate side (i.e. make the dialysate side relatively negative), and water moves out. See this basic 'pressure gap = filtration force' idea first, then watch the other scenarios show the twist — pressure rising doesn't always mean TMP rises."},
+      {step:2, name:"Needle tip occlusion / circuit kink downstream of the venous chamber", set:{downstream:100}, text:"Venous pressure (VP) spikes while TMP barely moves — one of the alarm patterns new staff run into most often at the bedside. This is specifically the behavior when resistance rises downstream of where venous pressure is measured (the venous chamber): a return needle tip pressed against the vessel wall, a kinked line beyond the venous chamber, or a stenosis on the return side of the vascular access can all look like this. As long as the device can still hold the set flow within its pressure limits, inlet pressure (PBi) and venous pressure (PBo) get pushed up together (both rise about 100 mmHg in this model), and dialysate pressure (PF) tracks that same shift, so TMP barely moves either formula. In practice: PBi and PBo both up, yet TMP in the normal range, is a clue to check downstream first (needle tip, circuit, vascular access) -- though that alone doesn't fully rule out a membrane problem too. A kink upstream of the measurement point (between the dialyzer and the venous chamber), or inflow-side stenosis, is different — the pressure signature doesn't match this pattern."},
+      {step:2, name:"Dialyzer fouling / clotting progresses", set:{fouling:100}, text:"This one slider actually drives two distinct things at once: clotting inside the hollow fibers (mainly raising the blood-side gap ΔP and inlet pressure PBi) and fouling of the membrane surface itself (raising the TMP needed for the same filtration). Because this teaching model always moves both together, inlet pressure and the drop in dialysate pressure (PF) move in lockstep here — but in real practice they can diverge: ΔP up with little TMP change (clotting-dominant), or TMP up with little ΔP change (fouling-dominant). Since the simple formula doesn't include PBi, a clotting-dominant case may not show up clearly there. Compare with the previous scenario (needle tip/kink): there, PBi and PBo rise together but TMP stays flat; here, TMP itself moves."},
+      {step:3, name:"Increase online HDF substitution rate", set:{hdf:18}, focusFormula:"academic", text:"Raising the pre-dilution substitution flow in online HDF increases the total flow pushed across the membrane (UF + substitution), so the academic-formula TMP rises. Venous pressure barely changes, hemodiafilter inlet pressure nudges up, and dialysate pressure drops — matching the documented pattern of 'venous pressure unchanged, TMP increases.' (In pre-dilution, substitution fluid is added after the blood pump, so flow into the hemodiafilter rises to roughly QB + substitution rate -- but since roughly that same volume is filtered back out across the membrane, flow returning toward the venous chamber comes back down to close to QB again. This model leaving substitution rate out of the venous-pressure calculation reflects that structure.)"},
+      {step:3, name:"Raise blood flow (plain HD)", set:{qb:300,hdf:0}, focusFormula:"academic", text:"In plain HD, raising blood flow raises both the dialyzer outlet pressure (PBo) and inlet pressure (PBi) — more flow means more resistance on the blood side. Under the 2016 report's conditions and in this teaching model, the academic TMP nonetheless falls (40 -> 25 mmHg) -- that's an observation under those specific conditions, not a universal device rule. This teaching model builds in the effect of rising shear thinning the membrane's fouling/concentration-polarization layer at higher blood flow directly as a term that lowers the academic-formula TMP target. The closed-volume UF control then pulls dialysate pressure (PF) up to track the rising blood-side pressure (75 -> 117.5 mmHg) — and PF actually rises by more than the blood-side pressure does, which is exactly what narrows the gap between them (TMP). The real driver behind this seemingly tangled 'blood pressure and PF both rise, yet TMP falls' move isn't the dialysate-side adjustment itself — it's the shear-driven drop in fouling/concentration polarization that the adjustment is tracking."},
+      {step:3, name:"Raise blood flow (pre-dilution online HDF)", set:{qb:100,hdf:18}, set2:{qb:250,hdf:18},
+       nextLabel:"Next: raise blood flow to 250 mL/min", backLabel:"Back to the 100 mL/min baseline",
+       text:"Starting baseline for the comparison: pre-dilution online HDF, substitution rate held at 18 L/h, blood flow at 100 mL/min (academic 88.6 mmHg, simple 75.7 mmHg). Use the button below to raise blood flow to 250 mL/min.",
+       text2:"With the substitution rate held at 18 L/h, raising blood flow from 100 to 250 mL/min pushes the academic formula up (88.6 -> 96.7 mmHg) while the simple formula moves down (75.7 -> 72.6 mmHg) — the same change in blood flow moves TMP in opposite directions depending which formula you're reading. This is the formula-dependent reversal documented in the 2016 JSDT journal report (vol. 49, no. 2) for pre-dilution online HDF, and it stays within that report's own observed range (blood flow 100-250 mL/min)."}
+    ],
+    internalFiltSummary:"Detail view: internal filtration & backfiltration inside the dialyzer (tap to expand/collapse)",
+    internalFiltIntro:"Up to this point the model treats the whole dialyzer as having one single TMP, but in reality blood-side pressure falls from inlet to outlet, and dialysate-side pressure changes too (flowing the other way), so the direction of filtration can differ by location inside the dialyzer. The simulator's \"Inside the membrane\" chart is a simplified model connecting blood-side and dialysate-side pressure with straight lines along the fiber length (inlet to outlet).",
+    internalFiltScrollHint:"⟷ Scroll sideways to see the whole chart",
+    internalFiltSvgTitle:"Blood-side and dialysate-side pressure profile inside the dialyzer (simplified model)",
+    internalFiltSvgDesc:"The horizontal axis is position along the dialyzer fiber length (left = blood inlet / dialysate outlet end, right = blood outlet / dialysate inlet end); the vertical axis is pressure. Wherever the blood-side and dialysate-side lines swap which is higher, backfiltration (dialysate to blood) occurs from that point onward.",
+    ifLegFilt:"Net filtration (blood -> dialysate)", ifLegBackfilt:"Backfiltration (dialysate -> blood)",
+    ifAxisBloodIn:"Blood inlet", ifAxisBloodOut:"Blood outlet", ifAxisDialOut:"Dialysate outlet", ifAxisDialIn:"Dialysate inlet",
+    ifCrossLabel:"Direction flips",
+    ifCalloutBackfilt:" Under the current settings, backfiltration (dialysate -> blood) occurs near the outlet end.",
+    ifCalloutNone:" Under the current settings, flow runs blood -> dialysate everywhere (no backfiltration).",
+    internalFiltNote:"* This chart is a simplified model connecting pressure along the fiber length with straight lines -- it is not an actual fluid-dynamics simulation. Backfiltration near the outlet end tends to appear under low-ultrafiltration, high-blood-flow settings (e.g. the Step 3 scenario \"Raise blood flow (HD only)\").",
+    troubleTitle:"Troubleshooting challenge",
+    troubleIntro:"Pressing a button changes only the numbers. Try to guess the cause from the PBi/PBo/PF/TMP pattern before pressing \"Show the cause.\"",
+    troubleRevealShow:"🔍 Show the cause", troubleRevealHide:"Hide",
+    trouble: [
+      {name:"Venous chamber clotting", set:{downstream:75},
+       text:"As a clot builds up inside the venous chamber, flow narrows downstream of it (toward the patient), so inlet pressure (PBi) and venous pressure (PBo) both rise together. TMP -- the actual filtration-driving force (either formula) -- barely changes. This pattern is actually indistinguishable, on the numbers alone, from the Step 2 scenario \"Occluded return-needle tip / kinked line downstream of the venous chamber\" -- both raise resistance downstream of where venous pressure is measured, so they affect the numbers the same way. The numbers alone can't tell them apart; what settles it is actually looking at the chamber (visible clot, abnormal filling)."},
+      {name:"Hollow-fiber fouling", set:{fouling:90},
+       text:"As clotting inside the hollow fibers and fouling on the membrane surface progress, inlet pressure (PBi) rises a bit and dialysate pressure (PF) falls, so TMP (either formula) rises clearly, while venous pressure (PBo) stays about the same. \"PBo normal but TMP rising\" is the classic sign to suspect the membrane rather than something downstream (the same mechanism as the Step 2 scenario \"Clotting/fouling progresses inside the dialyzer\"). How much TMP actually rises also depends on the \"Membrane type\" setting in the controls panel -- press this button with the modern high-performance membrane (HPM) selected, and the same degree of fouling produces a much milder TMP rise. That's one reason fouling in progress can be easy to miss clinically with a modern membrane."},
+      {name:"Dialysate coupler not fully seated (dialysate-side occlusion)", set:{dsOcclusion:60},
+       text:"This app has no independent dialysate-side flow-resistance parameter, so this is simplified as the closed-volume UF-control mechanism (which tries to hold the ordered UF rate steady) pushing dialysate pressure harder, which drives TMP up. The key thing to notice: inlet pressure (PBi), venous pressure (PBo), and delta-P don't move from baseline AT ALL -- only TMP (either formula) rises. Every blood-side number staying completely normal while only the filtration-side figure moves is a strong clue to suspect the dialysate side (a loose or occluded coupler, etc.), not the blood side or the membrane itself."},
+      {name:"Post-dilution HDF over-substitution", set:{postDilutionRate:14},
+       text:"This app only models pre-dilution online HDF elsewhere, but in post-dilution (substitution fluid added to blood that has already passed through the hemodiafilter), too high a substitution rate further concentrates blood that filtration has already concentrated, raising blood-side viscosity and resistance. This is simplified here as inlet pressure (PBi) and delta-P rising along with TMP (either formula). This numeric pattern alone can sometimes be hard to distinguish from hollow-fiber fouling -- in practice, what actually settles it is the treatment context (is post-dilution HDF even running?) and whether the timing of a setting change lines up with when the numbers changed. Post-dilution substitution rates are capped much lower than pre-dilution ones precisely because of this hemoconcentration risk."}
+    ],
+    tipTagTextbook:"📖 Textbook principle (the official line)",
+    tipTagReality:"🏥 Clinical reality (what practitioners actually think)",
+    tipDemoLabel:"▶ Reproduce this in the simulator",
+    hintArrowLabel:"See the tip →",
+    hintBackfilt:"💡 Backfiltration is happening at the outlet end!",
+    hintFormulaGap:"💡 The formulas are giving quite different numbers right now",
+    hintHpmNoRise:"💡 This is the modern HPM-membrane trap — TMP barely moves even as fouling builds",
+    hintDownstreamOnly:"💡 Blood-side pressure is up, but TMP is barely moving",
+    hintUfrZero:"💡 Even at zero UF rate, TMP doesn't hit zero",
+    tips:[
+      { strong:"💡 Tip: what is this actually used for in practice?",
+        textbook:"The textbook answer tends to stop at \"TMP is the pressure gap across the membrane,\" which doesn't actually say what it's FOR.",
+        reality:"Clinically, TMP is mainly used for four things: (1) catching dialyzer clotting early, from a gradual rise under otherwise-unchanged conditions; (2) as safety monitoring that detects excessive TMP or a filtration abnormality and can stop the pump (blood leaks themselves are watched by a separate blood-leak detector — a TMP alarm is not the same as blood-leak detection); (3) as one input among several — alongside residual blood, clotting seen in the dialyzer or venous chamber, and the course of treatment — for adjusting anticoagulant (e.g. heparin) dosing from one session to the next (not something TMP decides on its own); and (4) triaging an alarm — telling a downstream problem (needle position, a kinked line, a stenotic access) apart from true membrane fouling. Splitting ΔP (the blood-side gap alone) from TMP (the gap across the membrane) in this app lets you practice exactly that fourth skill. Actual normal ranges and alarm thresholds vary too much by device, mode, formula, and membrane to give a specific number here — always check your device's own manual.",
+        demo:{set:{downstream:70}} },
+      { strong:"💡 Tip: \"the absolute TMP number doesn't matter\" overstates it",
+        textbook:"It's sometimes said that the absolute TMP number itself doesn't mean anything — only the trend does.",
+        reality:"A real device's TMP high alarm judges the absolute number itself, and as long as you're reading the same device with the same formula, the absolute value is also used as a rough guide to membrane pressure load and safety margin. What's genuinely not very meaningful is comparing numbers across different formulas, or against a different clinic's or device's numbers as if they were the same thing. There isn't just one TMP formula (academic: (PBi+PBo)/2 − PF; simple: PBo − PF, and others), and the same patient at the same instant gives a different number depending which one you use — so this app's '40 mmHg' and a real device's '40 mmHg' don't necessarily mean the same thing. In practice, you watch both the absolute value (distance from the alarm) and the trend (a slow creep vs. a sudden jump), as long as the device and formula stay the same.",
+        demo:null },
+      { strong:"💡 Tip: blood-flow changes aren't the only time formulas disagree",
+        textbook:"It's tempting to assume that as long as you're watching the trend under otherwise-stable conditions, the TMP numbers stay directly comparable.",
+        reality:"Any time something changes — the UF rate, the substitution rate (pre-dilution OHDF), the treatment mode, a dialyzer swap, progressing hemoconcentration, or even just a different pressure measurement point — the assumption behind 'just watch the trend under stable conditions' breaks down for that moment, and the formula you pick can make the same real change look different. A 2016 report in the JSDT's own journal (vol. 49, no. 2) measured PBi, PBo, dialysate inlet and outlet pressure and computed TMP five different ways, finding that especially the direction TMP moved when blood flow changed depended on whether PBi was included (see the 'Raise blood flow (pre-dilution online HDF)' scenario for the actual numbers). The 'academic' vs 'simple' toggle here is just a simplified re-creation of that one point. Note too that \"academic formula\" is this app's own shorthand — its source is not this 2016 brief report (an individual research finding), but a separate 2012 committee report from JSDT's own academic committee, \"Dialyzer Performance Evaluation Method 2012.\" That formula was originally defined for bench-testing dialyzer performance, not as the one formula JSDT officially recommends for everyday device displays. Strictly speaking, that original formula also averages dialysate inlet and outlet pressure (and, under some conditions, factors in plasma colloid osmotic pressure) rather than using this app's single dialysate pressure PF, so it isn't an exact match either; here it just means \"an approximation using the three points PBi, PBo and PF.\"",
+        demo:{set:{ufr:900}} },
+      { strong:"💡 Tip: these numbers are illustrative, not from a real device",
+        textbook:"Since this is billed as a simulator, it's natural to assume the pressures and TMP numbers shown reproduce an actual console's behavior directly.",
+        reality:"Baseline pressures and each factor's effect size are provisional values chosen to reproduce the documented direction of change (up/down/unchanged), not measurements from any specific console. This app's dialysate pressure (PF) is actually back-calculated from a preset academic-formula TMP target decided in advance, so the academic-formula TMP always lands exactly where it's meant to — think of this as a qualitative model that illustrates direction, not a physical simulator that builds pressures up from first principles. Also, even at zero UF rate the academic TMP still shows about 30 mmHg: the real force driving filtration also involves things like plasma colloid osmotic pressure, and what's shown here is only the hydraulic-pressure-gap part of that model — it isn't a contradiction of \"TMP exists but no water moves.\" Real alarm thresholds and absolute pressures vary by manufacturer and unit — check your device's own manual for those.",
+        demo:{set:{ufr:0}} },
+      { strong:"💡 Tip: why don't younger staff watch TMP?",
+        textbook:"The textbook framing is that TMP is a basic monitoring parameter for the dialyzer's condition — something anyone working in hemodialysis should be checking routinely.",
+        reality:"In practice, how much attention TMP gets varies a lot by generation. Back in the 1980s-90s, when ultrafiltration was still manually controlled, technicians would hand-calculate TMP against the ordered UF rate and manually adjust pressure — TMP was something you actively operated to produce a target, not just something you watched. Today's consoles mostly have a built-in mechanism that automatically holds the ordered UF rate steady (a closed-volume UF-control mechanism and similar systems), so there's rarely a need to check TMP step-by-step during a routine HD run anymore. At plenty of facilities, that shifted the working culture toward \"just watching venous and arterial pressure (VP/AP) is enough to catch a circuit problem.\" TMP hasn't become entirely unnecessary (see the Step 2 scenario \"Dialyzer fouling / clotting progresses\" on the Scenarios tab), but the reason to watch it, and when, has genuinely changed with the times.",
+        demo:null },
+      { strong:"💡 Tip: is TMP really the lead actor in catching fouling?",
+        textbook:"The common understanding is that as a dialyzer's hollow fibers foul up, TMP creeps upward and tells you about it.",
+        reality:"Modern high-performance membranes (HPM) are so water-permeable that under plain HD conditions, even with close to half the hollow fibers clogged, TMP often rises by only around 10-30 mmHg — easy to miss amid ordinary day-to-day fluctuation (try this yourself with the \"Membrane type\" switch in the simulator's controls panel, moving the fouling slider with each setting). In an actual circuit problem, it's often the venous chamber or the return-needle side that shows trouble first, making venous pressure (VP) the more sensitive warning sign, not TMP. TMP really becomes a lead-actor monitoring parameter in a mode like online HDF, where the filtration volume itself is large and the result depends heavily on the transmembrane pressure gap — under plain HD it tends to stay a supporting character.",
+        demo:{set:{fouling:80}, membrane:'hpm'} },
+      { strong:"💡 Tip: \"up to 500 mmHg is fine\" might be about a different console",
+        textbook:"A manual's stated \"TMP alarm limit: XXX mmHg\" looks like it should carry over regardless of which device or manufacturer you're reading it from.",
+        reality:"In practice, for the same patient and the same degree of fouling, whether a console uses something close to a 2-point formula (venous pressure minus dialysate pressure — said to be used on some Nikkiso models) or a 3-point formula ((inlet pressure + venous pressure)/2 minus dialysate pressure — said to be used on some Toray/Nipro models) can shift the displayed number, and the rise as fouling progresses (delta-TMP), by tens of mmHg or even around 100 mmHg (try \"Compare TMP across formulas\" under Explanations on the Tips & notes tab — it lines up the 2-point, 3-point, and 4-point numbers side by side under the exact same conditions). In other words, a rule of thumb from another facility or console (\"keep watching up to about this much, swap the dialyzer around here\"), or a manual's own number like 500 mmHg, can't simply be carried over to your own unit if it uses a different formula. What you can actually rely on is the absolute value and trend on your own console, with its own formula.",
+        demo:{set:{qb:300,hdf:0}} },
+      { strong:"💡 Tip: TMP is not a substitute for ΔBV",
+        textbook:"As ultrafiltration concentrates the blood, blood viscosity rises, and TMP should in theory rise along with it — so watching TMP seems like it should give you a rough read on ΔBV (relative blood volume change) too.",
+        reality:"In practice, TMP is a noisy signal that's heavily influenced by membrane fouling, which makes it a poor way to isolate hemoconcentration as a single factor. The more useful direction is actually the reverse triage: where a ΔBV monitor is available, seeing ΔBV falling steadily as expected (i.e. hemoconcentration tracking the ordered UF) while TMP alone keeps creeping up is a sign that something other than hemoconcentration — pure membrane fouling — is progressing. Rather than treating TMP as a stand-in for hemoconcentration, it works better to let ΔBV (where available) do that job and use TMP for what it's actually suited to: catching membrane-side change.",
+        demo:null },
+      { strong:"💡 Tip: what does a negative TMP actually mean?",
+        textbook:"The basic mental picture of TMP is a single pressure gap, across the whole dialyzer, pushing water from the blood side toward the dialysate side.",
+        reality:"That picture simplifies the whole dialyzer down to one point. In reality, blood-side pressure falls from inlet to outlet, and dialysate-side pressure also changes (running countercurrent), so the direction of filtration can genuinely differ by location inside the dialyzer. When overall (averaged) TMP swings negative — typically under a low-UF, high-blood-flow setting — it's a sign that filtration is still happening normally in the first half of the dialyzer, while the second half has reversed into backfiltration (water flowing from dialysate back into blood) (use the simulator's \"Inside the membrane\" view to see roughly where that reversal happens). Backfiltration itself isn't automatically abnormal — some online HDF designs make deliberate use of it — but overall TMP going negative under plain HD is unusual enough that, if you see it, it's worth a second look at the circuit and settings.",
+        demo:{set:{qb:300,hdf:0}, openInternalFilt:true} }
+    ],
+    tipsClosingTitle:"In closing: why understanding TMP still matters",
+    tipsClosingBody:[
+      "Read one at a time, these nine tips might look like a scattered list of caveats. Lined up together, though, they actually point in one direction: trusting the raw TMP number itself only holds up in a fairly narrow set of circumstances. The absolute value isn't comparable once the device or formula changes; modern high-performance membranes barely move TMP even as fouling progresses; a real circuit problem usually shows up in venous pressure first; and TMP only really becomes the lead parameter in a setting like online HDF.",
+      "And yet understanding TMP hasn't become pointless. There are two reasons. The first is that console control technology advanced faster than the need to learn TMP did (see the tip \"why don't younger staff watch TMP?\"). Today's consoles use mechanisms like a closed-volume UF-control system to automatically adjust dialysate pressure so the ordered UF rate holds steady — in other words, continuously steering TMP toward a target value is exactly what modern UF control actually does under the hood. It's not a coincidence that this app's own physics model is built the same way, backing dialysate pressure out from a preset TMP target.",
+      "The second reason is that without understanding TMP, the underlying mechanism of why ultrafiltration happens at all stays invisible. Day-to-day operation only requires watching the result — \"the machine pulls fluid at the rate I ordered\" — but that result always rests on a physical fact: a pressure gap across the membrane (TMP) is what's actually pushing the water across. Precisely because the console now builds that gap automatically, it's easy to handle ultrafiltration as a pure result without ever noticing the mechanism behind it.",
+      "When something goes wrong, when a setting changes, when a console behaves differently than usual — whether you can trace it back to \"what pressure is actually being moved, and how, to produce this ultrafiltration\" depends heavily on whether you understand TMP. The point of understanding TMP was never \"stare at this number every time\"; it's being able to explain what the console is actually doing underneath. The number itself can stay quiet most days, thanks to good modern membranes and consoles. But being able to return to TMP's own logic — when something goes wrong, or when explaining it to the next generation — might be the one thing this app most wanted to get across."
+    ],
+    refsBox:"References: JSDT \"Dialyzer Performance Evaluation Method 2012\" / Nihon Toseki Igakkai Zasshi 49(2):187-190, 2016 / Touseki Care 2026 Winter Special Issue, Ch.2-5 \"Dialysis Monitor\"",
+    readmeTitle:"How to use & background (GitHub)", feedbackTitle:"Send a bug report or feedback (Google Form)", feedbackTxt:"Feedback",
+    creditLine:"BY KARIAGEPOMPADOUR · v"
+  }
+};
+let lang = 'ja';
+
+/* ===== UI text for the 3-screen layout ===== */
+const UI2 = {
+  ja:{ tabSim:"🎛 シミュレーター", tabScen:"🧪 シナリオ・問題", tabTips:"💡 豆知識・解説",
+       vsWhole:"全体図", vsFilt:"膜の中（内部濾過）",
+       roKPBi:"PBi 入口圧", roKPBo:"PBo 静脈圧", roKPF:"PF 透析液圧", roKDP:"ΔP", tmpSimple:"TMP（簡易式）", tmpAcademic:"TMP（学会式）",
+       introTxt:"はじめての方へ：まずは STEP 1「圧差が水を押し出す」を試してみましょう。", introGo:"STEP 1 を試す ▶",
+       taskKindScen:"シナリオ", taskKindTrouble:"問題", taskBack:"◀ シナリオ・問題一覧へ",
+       taskQTrouble:"PBi・PBo・PF・TMPの変化から原因を予想してから「原因を見る」を押してください。",
+       scenGuide:"ボタンを押すとシミュレーター画面に移り、その条件がセットされます。",
+       simNote:"※回路の形はわかりやすさ優先の模式図で、数値は教材用の簡略モデルです。実機の値とは異なります。",
+       explainTitle:"解説", secDiagTitle:"回路図の見かた・用語", secFiltTitle:"「膜の中（内部濾過）」図について", secMembTitle:"膜種（旧式・低flux膜／HPM）の違い", tipModalAll:"豆知識を全部読む →", otherAcademic:"学会式", otherSimple:"簡易式", troubleQ:"問題", causeLabel:"【原因】", lblHdfilter:"ヘモダイアフィルタ(膜)" },
+  en:{ tabSim:"🎛 Simulator", tabScen:"🧪 Scenarios", tabTips:"💡 Tips & notes",
+       vsWhole:"Whole circuit", vsFilt:"Inside the membrane",
+       roKPBi:"PBi", roKPBo:"PBo (VP)", roKPF:"PF", roKDP:"ΔP", tmpSimple:"TMP (simple)", tmpAcademic:"TMP (academic)",
+       introTxt:"New here? Start with STEP 1, \"Pressure difference pushes water across.\"", introGo:"Try STEP 1 ▶",
+       taskKindScen:"Scenario", taskKindTrouble:"Problem", taskBack:"◀ Back to scenarios & problems",
+       taskQTrouble:"Guess the cause from how PBi, PBo, PF and TMP changed, then press \"Show the cause\".",
+       scenGuide:"Pressing a button switches to the simulator with those conditions set.",
+       simNote:"* The circuit is a simplified schematic and the numbers come from a simplified teaching model — they are not real machine values.",
+       explainTitle:"Explanations", secDiagTitle:"Reading the diagram & terms", secFiltTitle:"About the \"Inside the membrane\" view", secMembTitle:"Membrane type (low-flux vs. HPM)", tipModalAll:"Read all tips →", otherAcademic:"academic", otherSimple:"simple", troubleQ:"Problem", causeLabel:"Cause: ", lblHdfilter:"Hemodiafilter (membrane)" }
+};
+let _currentView = 'sim';
+function showView(v, fromPop){
+  if(v === _currentView){ if(!fromPop) window.scrollTo(0,0); return; }
+  _currentView = v;
+  if(!fromPop){ try{ history.pushState({view:v}, ''); }catch(e){} }
+  [['sim','viewSim','tabSim'],['scen','viewScen','tabScen'],['tips','viewTips','tabTips']].forEach(([k,vid,tid])=>{
+    const on = k===v;
+    document.getElementById(vid).classList.toggle('active', on);
+    const t = document.getElementById(tid);
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  window.scrollTo(0,0);
+}
+let _simView = 'whole';
+function setSimView(v){
+  _simView = v;
+  document.getElementById('diagCard').classList.toggle('filtMode', v==='filt');
+  [['vsWhole','whole'],['vsFilt','filt']].forEach(([id,k])=>{
+    const b=document.getElementById(id); b.classList.toggle('active', k===v); b.setAttribute('aria-pressed', k===v?'true':'false');
+  });
+  render();
+}
+/* Pop-up for one tip, opened from the hint badge on the simulator screen. Closing it (✕, tapping
+   the background, Esc, or the browser/phone "back" action) returns to the simulator exactly as it
+   was, sliders included. */
+let _modalOpen = false;
+function openTipModal(i){
+  const src = document.getElementById('tip'+i);
+  if(!src) return;
+  const body = document.getElementById('tipModalBody');
+  body.innerHTML = '';
+  const card = src.cloneNode(true);
+  card.removeAttribute('id');
+  card.classList.remove('tip-flash');
+  const demoBtn = card.querySelector('.tipDemoBtn');
+  if(demoBtn) demoBtn.onclick = ()=>{ closeTipModal(); applyTipDemo(i); };
+  body.appendChild(card);
+  const all = document.getElementById('tipModalAll');
+  all.textContent = UI2[lang].tipModalAll;
+  all.onclick = ()=>{
+    hideTipModal();
+    try{ history.replaceState({view:'tips'}, ''); }catch(e){}
+    showView('tips', true);
+    const el = document.getElementById('tip'+i);
+    if(el){ el.scrollIntoView({block:'center'}); el.classList.remove('tip-flash'); void el.offsetWidth; el.classList.add('tip-flash'); }
+  };
+  document.getElementById('tipModal').style.display = 'flex';
+  document.body.classList.add('modalOpen');
+  _modalOpen = true;
+  try{ history.pushState({view:_currentView, modal:true}, ''); }catch(e){}
+  document.getElementById('tipModalX').focus();
+}
+function hideTipModal(){
+  _modalOpen = false;
+  document.getElementById('tipModal').style.display = 'none';
+  document.body.classList.remove('modalOpen');
+  const hb = document.getElementById('hintBadge');
+  if(hb && hb.style.display !== 'none') hb.focus();
+}
+function closeTipModal(){
+  if(!_modalOpen) return;
+  const viaHistory = !!(history.state && history.state.modal);
+  hideTipModal();                 // mark closed first, so a second tap can't trigger a second back()
+  if(viaHistory) history.back();
+}
+window.addEventListener('popstate', e=>{
+  if(_modalOpen){ hideTipModal(); return; }
+  const v = (e.state && e.state.view) || 'sim';
+  showView(v, true);
+});
+document.addEventListener('keydown', e=>{
+  if(!_modalOpen) return;
+  if(e.key==='Escape'){ closeTipModal(); return; }
+  if(e.key==='Tab'){
+    const f = Array.from(document.querySelectorAll('#tipModal button')).filter(el=>el.offsetParent!==null);
+    if(!f.length) return;
+    const first=f[0], last=f[f.length-1];
+    if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
+    else if(!document.getElementById('tipModal').contains(document.activeElement)){ e.preventDefault(); first.focus(); }
+  }
+});
+try{ history.replaceState({view:'sim'}, ''); }catch(e){}
+function syncTabHeight(){ const t=document.querySelector('.tabbar'); if(t) document.documentElement.style.setProperty('--tab-h', t.offsetHeight+'px'); }
+window.addEventListener('resize', syncTabHeight);
+window.addEventListener('load', syncTabHeight);
+
+function troubleAnswerText(){
+  const t = LANGS[lang].trouble[_activeTrouble];
+  return UI2[lang].causeLabel + t.name + '\n' + t.text;
+}
+function resetButton(){
+  if(membraneMode !== 'lowflux') setMembrane('lowflux');
+  if(_simView !== 'whole') setSimView('whole');
+  resetAll();
+}
+function introDismissed(){ try{ return localStorage.getItem('tmpsim_intro_dismissed')==='1'; }catch(e){ return false; } }
+function dismissIntro(){
+  try{ localStorage.setItem('tmpsim_intro_dismissed','1'); }catch(e){}
+  document.getElementById('introBanner').style.display='none';
+}
+function startIntro(){ dismissIntro(); applyScenario(0); }
+function applyUI2Text(){
+  const U = UI2[lang];
+  ['tabSim','tabScen','tabTips','vsWhole','vsFilt','roKPBi','roKPBo','roKPF','roKDP','introTxt','introGo',
+   'taskBackBtn','scenGuide','simNote','explainTitle','secDiagTitle','secFiltTitle','secMembTitle'].forEach(id=>{
+    const el=document.getElementById(id); if(!el) return;
+    el.textContent = id==='taskBackBtn' ? U.taskBack : U[id];
+  });
+  document.getElementById('introBanner').style.display = introDismissed() ? 'none' : 'flex';
+  if(lang==='en'){
+    const ds=document.getElementById('lblDsRes');
+    ds.innerHTML='<tspan x="746" dy="-7">Downstream resistance /</tspan><tspan x="746" dy="15">VA (access) stenosis</tspan>';
+  }
+}
+// The banner on the simulator screen is derived from state on every render(), so it can never
+// drift out of sync with whichever scenario/problem (if any) is actually applied.
+function updateTaskBanner(){
+  const U = UI2[lang], L = LANGS[lang];
+  const bn = document.getElementById('taskBanner');
+  if(_activeScenario !== null){
+    bn.className = 'taskBanner show';
+    document.getElementById('taskKind').textContent = U.taskKindScen;
+    document.getElementById('taskName').textContent = L.scen[_activeScenario].name;
+    document.getElementById('taskQ').textContent = '';
+  } else if(_activeTrouble !== null){
+    bn.className = 'taskBanner trouble show';
+    document.getElementById('taskKind').textContent = U.taskKindTrouble;
+    document.getElementById('taskName').textContent = U.troubleQ + ' ' + (_activeTrouble+1);
+    document.getElementById('taskQ').textContent = U.taskQTrouble;
+  } else {
+    bn.className = 'taskBanner';
+  }
+  // once a scenario/problem is picked, the "start with STEP 1" banner has done its job
+  if(_activeScenario !== null || _activeTrouble !== null) dismissIntro();
+}
+
+
+function applyStaticText(){
+  const L = LANGS[lang];
+  document.title = lang==='ja' ? "動かしてわかるTMP | TMP in Motion" : "TMP in Motion | 動かしてわかるTMP";
+  ['appTitle','appSub','diagTitle','lblPatient','lblPump','lblDialyzer','lblChamber','lblChamberVP',
+   'lblDsRes','lblDFluid','lblDrain','lblSubst','lblNetFilt','lblFiltNet','lblFiltPatient','diagNote','scenTitle','formulaTitle','formulaNote','sliderTitle',
+   'lblQB','lblDownstream','lblFouling','lblUFR','lblHDF','resetBtn','tipsTitle','refsBox',
+   'legArt','legVen','legDial','legSubst','legFilt','lblConsoleTitle','lblAvf',
+   'glPBi','glPBo','glPF','glTMP','glDeltaP',
+   'glHD','glHDF','glVA','glAVF','glECUM','glShear','glConcPol','glUfControl',
+   'svgDiagramTitle','svgDiagramDesc','scrollHint','glossaryBox2Summary',
+   'formulaCompareSummary','fcLabel2','fcLabel3','fcLabel4','formulaCompareNote',
+   'troubleTitle','troubleIntro','lblMembrane','membraneNote',
+   'internalFiltSummary','internalFiltIntro','internalFiltScrollHint','internalFiltSvgTitle','internalFiltSvgDesc',
+   'ifLegFilt','ifLegBackfilt','ifAxisBloodIn','ifAxisBloodOut','ifAxisDialOut','ifAxisDialIn','internalFiltNote']
+   .forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent = L[id]; });
+  document.getElementById('fmlSimpleBtn').textContent = L.fmlSimple;
+  document.getElementById('fmlAcademicBtn').textContent = L.fmlAcademic;
+  document.getElementById('membLowfluxBtn').textContent = L.membLowflux;
+  document.getElementById('membHpmBtn').textContent = L.membHpm;
+  document.getElementById('langBtn').textContent = lang==='ja' ? 'EN' : 'JP';
+  renderTipsList();
+  document.getElementById('readmeLink').href = 'https://github.com/kariagepompadour/hemodialysis-tmp-simulator/blob/main/' + (lang==='ja' ? 'README.ja.md' : 'README.md');
+  document.getElementById('readmeLink').title = L.readmeTitle;
+  document.getElementById('feedbackLink').title = L.feedbackTitle;
+  document.getElementById('feedbackTxt').textContent = L.feedbackTxt;
+  document.getElementById('otherAppTxt').textContent = L.otherAppTxt;
+  document.getElementById('otherAppLink').href = 'https://kariagepompadour.github.io/hemodialysis-blood-return-simulator/' + (lang==='ja' ? '?lang=ja' : '?lang=en');
+  document.getElementById('otherAppLink').title = L.otherAppTitle;
+  document.getElementById('creditLine').textContent = L.creditLine + APP_VERSION;
+  renderScenarioButtons();
+  renderTroubleButtons();
+  updateTroubleRevealBtn();
+  applyUI2Text();
+  syncTabHeight();
+}
+
+function toggleLang(){
+  lang = lang==='ja' ? 'en' : 'ja';
+  document.documentElement.lang = lang;
+  applyStaticText();
+  if(_activeScenario !== null){
+    // Keep showing the same scenario's explanation, just re-fetched in the new language, instead
+    // of calling onSlide() (which would clear _activeScenario and replace it with the generic
+    // live-narration sentence -- that used to happen on every language switch, silently discarding
+    // whichever scenario's text was on screen). render() itself leaves explainBox alone whenever
+    // _activeScenario isn't null, so it's safe to call here and then set the translated text.
+    render();
+    const sc2 = LANGS[lang].scen[_activeScenario];
+    document.getElementById('explainBox').textContent = ((_scenPhase === 1 && sc2.text2) ? sc2.text2 : sc2.text)
+      + ((sc2.focusFormula && formulaMode === sc2.focusFormula && formulaMode !== 'simple') ? ' ' + LANGS[lang].formulaAutoSwitchNote : '');
+    updatePhaseButton();
+  } else if(_activeTrouble !== null){
+    // Same idea as the scenario branch above, for the troubleshooting-challenge mode: keep the
+    // same fault applied and (if the diagnosis is currently revealed) re-fetch its text in the new
+    // language, instead of silently exiting the challenge on a language switch.
+    render();
+    if(_troubleRevealed){
+      document.getElementById('troubleExplain').textContent = troubleAnswerText();
+    }
+    updateTroubleRevealBtn();
+  } else {
+    onSlide();
+  }
+}
+
+/* ============== model ============== */
+let formulaMode = 'simple'; // 'simple' | 'academic'
+// Membrane permeability setting: persists across scenarios/resets/troubleshooting presets, the
+// same way formulaMode does (it's a standing "what kind of dialyzer are we simulating" choice,
+// not part of any single scenario's own slider preset).
+let membraneMode = 'lowflux'; // 'lowflux' | 'hpm'
+// Index into LANGS[lang].scen while a scenario's own explanatory text is showing in explainBox;
+// null when explainBox is showing the generic live-narration sentence instead (default state, or
+// after a manual slider move). Needed so toggleLang() can re-translate whichever one is currently
+// on screen, instead of unconditionally overwriting explainBox with the generic sentence -- which
+// is what used to happen (switching JA/EN mid-scenario silently discarded the scenario's own text).
+let _activeScenario = null;
+
+// Troubleshooting-challenge state (separate from the Step 1-3 scenarios above): _activeTrouble
+// is the index into LANGS[lang].trouble currently applied, or null; _troubleRevealed tracks
+// whether the diagnosis text is currently shown (it starts hidden, so the person can read the
+// pressure pattern and guess before being told); _troubleExtra carries the two fault-only
+// parameters that have no slider of their own.
+let _activeTrouble = null;
+let _troubleRevealed = false;
+let _troubleExtra = {dsOcclusion:0, postDilutionRate:0};
+
+function calcPressures({QB, downstream, fouling, UFR, HDF, dsOcclusion=0, postDilutionRate=0, membraneMode='lowflux'}){
+  const QB0 = 200, UFR0 = 500, TMPbase = 40;
+  // How much a given amount of membrane-surface fouling raises TMP depends heavily on the
+  // dialyzer's own water permeability. A modern high-performance membrane (HPM) is permeable
+  // enough that even substantial fouling barely moves TMP -- which is exactly why it's easy to
+  // miss clinically under plain HD; an older low-flux membrane shows the same fouling much more
+  // plainly. This only scales the membrane-side fouling term below, not the blood-side lumen-
+  // clotting term in dP further down -- those are different physical effects (see the existing
+  // fouling-scenario text), and only the membrane-side one should depend on membrane type.
+  const foulingCoef = membraneMode === 'hpm' ? 0.15 : 0.8;
+  const PBo0 = 100, dP0 = 30; // dP0: baseline blood-side pressure drop across the dialyzer (PBi-PBo)
+
+  // --- "True" transmembrane (filtration-driving) pressure ---
+  // QB's effect on this depends on mode: plain HD vs online HDF (pre-dilution), and the literature
+  // this is modeled on (Nihon Toseki Igakkai Zasshi 49(2):187-190, 2016) only observed this at one
+  // substitution rate (18 L/h) and QB 100-250 mL/min. Rather than switching formula outright the
+  // instant HDF leaves zero (which produced an unphysical discontinuity -- the QB-coefficient used
+  // to flip sign abruptly at HDF=0->0+), the per-unit-QB coefficient is interpolated continuously
+  // between the plain-HD value (QB up -> more shear -> fouling/concentration-polarization layer
+  // thins -> true TMP tends to fall) and the HDF=18 literature-anchored value (QB up -> true TMP
+  // tends to rise), so intermediate substitution rates behave as a smooth blend rather than a jump.
+  // This still only reproduces the literature's *documented* setpoint (HDF=18, QB 100-250) exactly;
+  // extrapolating the blend to other HDF rates or QB=300 is this app's own simplification.
+  const HDF_REF = 18;
+  const qbCoefAtHDF = -0.15 + (HDF/HDF_REF) * (0.054 - (-0.15));
+  const qbTargetTerm = qbCoefAtHDF * (QB-QB0);
+  // dsOcclusion and postDilutionRate are not sliders -- they exist only for the troubleshooting-
+  // preset buttons below (set via _troubleExtra, not the 5 regular sliders), and default to 0 so
+  // every other caller of calcPressures is unaffected.
+  // dsOcclusion: a dialysate-side flow restriction (e.g. a coupler not fully seated) that the
+  // closed-volume UF-control mechanism (see glossary) tries to compensate for by driving the
+  // dialysate pressure harder to hold the ordered UF rate -- modeled as a direct addition to the
+  // target TMP, with no effect on the blood side at all (that's the point: blood-side numbers stay
+  // completely normal, which is the actual diagnostic signature of a dialysate-side problem).
+  const TMPtarget = TMPbase + (UFR-UFR0)*0.02 + fouling*foulingCoef + HDF*3 + qbTargetTerm + dsOcclusion*0.8 + postDilutionRate*5;
+
+  // --- Blood-side hydraulics: venous pressure, and the dialyzer's own blood-side pressure drop ---
+  // Downstream (venous-side) resistance sits between the pump and the patient, i.e. downstream
+  // of BOTH pressure sensors. Since the pump holds QB fixed, that backpressure pushes the whole
+  // upstream blood path up together -- PBi and PBo rise by (about) the same amount.
+  const PBo = PBo0 + 0.2*(QB-QB0) + 1.0*downstream;
+  // The dialyzer's own blood-side pressure drop grows with flow and with fouling (narrower fiber
+  // channels), and a bit more with higher pre-dilution HDF flow (more total volume through the
+  // fiber bundle) -- but it does NOT depend on downstream resistance, which sits after it.
+  // postDilutionRate: this app otherwise only models pre-dilution HDF (substitution added before
+  // the dialyzer). Post-dilution substitution is added AFTER the dialyzer, so blood is already
+  // concentrated (hemoconcentrated) by filtration before reaching that point -- raising blood-side
+  // viscosity/resistance (bigger per-unit effect on dP than pre-dilution's HDF term above) and the
+  // membrane's own concentration-polarization/oncotic penalty (bigger per-unit effect on TMPtarget
+  // too). This is why post-dilution substitution rates are clinically capped much lower than
+  // pre-dilution ones. These coefficients are illustrative of that qualitative pattern, not
+  // calibrated to a specific literature value -- there is no dedicated post-dilution model here.
+  const dP = dP0 * (QB/QB0) * (1 + 1.2*fouling/100) + 0.6*HDF + postDilutionRate*2.5;
+  const PBi = PBo + dP;
+
+  // --- Dialysate-side pressure, backed out from the academic-formula TARGET so that formula
+  // always reads back exactly that preset value (TMP = (PBi+PBo)/2 - PF is this app's own
+  // three-point simplification of the formula in JSDT's 2012 performance-evaluation committee
+  // report, not a verbatim reproduction of it -- the report's own formula averages dialysate inlet
+  // AND outlet pressure, and factors in colloid osmotic pressure for some conditions; see tip 2 in
+  // the app for the citation and this simplification's scope). The simple formula (PBo - PF) then
+  // differs from the academic one by exactly half the blood-side pressure drop above -- which is
+  // the concrete, physically-grounded reason the two formulas diverge more whenever QB or fouling
+  // (i.e. the PBi-PBo gap) is large, and barely at all when only downstream resistance changes.
+  const PF = (PBi+PBo)/2 - TMPtarget;
+  const TMPacademic = TMPtarget;
+  const TMPsimple = PBo - PF;
+
+  // --- 4-point formula: the real committee-report method averages BOTH dialysate-side pressures
+  // (inlet PDi AND outlet PDo), not this app's single PF. PF above stands in for the dialysate
+  // OUTLET (PDo); PDi (dialysate inlet) is modeled as a modest, illustrative amount higher than
+  // PDo, growing slightly with UFR (a higher ordered ultrafiltration rate asks a bit more of the
+  // dialysate-side pressure control) -- a simplification, not a measured value, since this app has
+  // no independent dialysate flow-path model (that is left to a future, dedicated internal-
+  // filtration view). This is what lets the "4-point" number genuinely differ from the academic
+  // 3-point approximation above, quantifying -- rather than just annotating -- the gap flagged
+  // previously (the academic formula isn't a verbatim reproduction of the real committee formula).
+  const PDo = PF;
+  const dPd = 8 + (UFR - UFR0) * 0.01;
+  const PDi = PDo + dPd;
+  const TMPfourpoint = (PBi+PBo)/2 - (PDi+PDo)/2;
+
+  return {QB,downstream,fouling,UFR,HDF,PBi,PBo,PF,PDi,PDo,TMPsimple,TMPacademic,TMPfourpoint};
+}
+
+function computeState(){
+  const QB = +document.getElementById('sQB').value;
+  const downstream = +document.getElementById('sDownstream').value;
+  const fouling = +document.getElementById('sFouling').value;
+  const UFR = +document.getElementById('sUFR').value;
+  const HDF = +document.getElementById('sHDF').value;
+  return calcPressures({QB, downstream, fouling, UFR, HDF, membraneMode,
+    dsOcclusion:_troubleExtra.dsOcclusion, postDilutionRate:_troubleExtra.postDilutionRate});
+}
+
+function setMembrane(mode){
+  membraneMode = mode;
+  const lowOn = mode==='lowflux', hpmOn = mode==='hpm';
+  document.getElementById('membLowfluxBtn').classList.toggle('active', lowOn);
+  document.getElementById('membLowfluxBtn').setAttribute('aria-pressed', lowOn ? 'true' : 'false');
+  document.getElementById('membHpmBtn').classList.toggle('active', hpmOn);
+  document.getElementById('membHpmBtn').setAttribute('aria-pressed', hpmOn ? 'true' : 'false');
+  render();
+}
+
+const BASELINE = calcPressures({QB:200, downstream:0, fouling:0, UFR:500, HDF:0});
+
+function setFormula(mode){
+  formulaMode = mode;
+  const simpleOn = mode==='simple', academicOn = mode==='academic';
+  document.getElementById('fmlSimpleBtn').classList.toggle('active', simpleOn);
+  document.getElementById('fmlSimpleBtn').setAttribute('aria-pressed', simpleOn ? 'true' : 'false');
+  document.getElementById('fmlAcademicBtn').classList.toggle('active', academicOn);
+  document.getElementById('fmlAcademicBtn').setAttribute('aria-pressed', academicOn ? 'true' : 'false');
+  render();
+}
+
+function fmt(n){ return (Math.round(n*10)/10).toString(); }
+
+let _lastVals = null;
+function flashChanged(vals){
+  if(_lastVals){
+    for(const id in vals){
+      if(Math.abs(vals[id]-_lastVals[id]) > 0.05){
+        const el = document.getElementById(id);
+        el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+      }
+    }
+  }
+  _lastVals = vals;
+}
+
+function render(){
+  const s = computeState();
+
+  // shared indicative scale for the one remaining mini-gauge (big TMP number in the formula card).
+  // Was -120 to 350: checked the actual reachable range across every slider combination (not just
+  // the curated scenarios) and TMP (either formula) never goes below about -7.5 or above about 220
+  // in this model, so the old range left roughly a quarter of the gauge as permanent dead space
+  // below the zero line (unreachable) and a lot of unused headroom above too -- every realistic
+  // change barely nudged the fill. Tightened to the actual working range, with a little headroom.
+  const GMIN = -20, GMAX = 240;
+  const gaugeFrac = v => Math.max(0, Math.min(1, (v-GMIN)/(GMAX-GMIN)));
+
+  // --- pressure profile (inline, in place of the old PBi/PBo/PF boxes and dialyzer shape): PBi/PBo/PF plotted
+  //     on one shared, auto-scaled axis so their relationship (the TMP gap) is directly visible ---
+  {
+    // Center the scale on the blood line's own midpoint (PBi+PBo)/2, not on the raw min/max of
+    // PBi/PBo/PF — this keeps the PBi-PBo line pinned to the vertical center of the dialyzer box
+    // on every render, whatever the values are, instead of drifting up/down with the data.
+    const PTOP = 68, PBOT = 152;
+    const CENTER_Y = (PTOP + PBOT) / 2, HALF_H = (PBOT - PTOP) / 2;
+    const mid = (s.PBi + s.PBo) / 2;
+    // GAIN is fixed, not re-derived from the data each render. A first attempt made GAIN track
+    // whichever of PBi/PBo/PF sat furthest from mid each render -- but since PF is almost always
+    // that furthest point, PF ended up pinned to the exact same pixel in every scenario (the scale
+    // always stretched or shrank to put it right back at the edge), which silently erases the very
+    // before/after comparison this chart exists to show. Measured directly: an earlier version
+    // (fixed GAIN tuned for a ~20mmHg blood-side slope) saturated at the clamp even at the default
+    // baseline, so the foundational "raise UFR" scenario produced zero visible movement despite the
+    // number changing. The real fix is a single fixed scale wide enough for the app's actual working
+    // range: across the built-in scenarios, PF sits 25-120mmHg from mid while PBi/PBo sit only
+    // 15-33mmHg from it (checked by evaluating calcPressures across every shipped scenario), so a
+    // fixed half-range of 130mmHg covers all of them -- including the 100%-fouling preset
+    // (devPF=120) -- with a small margin, without ever needing to rescale itself based on the very
+    // value it's trying to show truthfully. An earlier version of this deliberately left the
+    // 100%-fouling preset clipped at the edge, reasoning that "things have gone badly wrong" there
+    // anyway -- but a built-in, curated scenario rendering as if cut off reads as a bug, not a
+    // design choice, to anyone who didn't write that reasoning down. 130 removes that clip for
+    // every shipped scenario; only a slider combination well outside the curated presets can still
+    // exceed it, so yFor keeps a hard clamp as a genuine last resort -- see pfClamped below for how
+    // that case is flagged rather than silently hidden.
+    const FIXED_HALF_RANGE_MMHG = 130;
+    const GAIN = HALF_H / FIXED_HALF_RANGE_MMHG;
+    const rawY = v => CENTER_Y - (v - mid) * GAIN;
+    const yFor = v => Math.max(PTOP, Math.min(PBOT, rawY(v)));
+    const vMax = mid + HALF_H / GAIN, vMin = mid - HALF_H / GAIN;
+    const xPBi = 345, xPBo = 570;
+    const yPBi = yFor(s.PBi), yPBo = yFor(s.PBo), yPF = yFor(s.PF);
+    // If a truly extreme manual slider combination pushes PF beyond what this scale can show, say so
+    // instead of silently pinning the line at the edge as if that were its real position.
+    const pfClamped = rawY(s.PF) < PTOP || rawY(s.PF) > PBOT;
+    document.getElementById('ppBloodLine').setAttribute('d', `M${xPBi},${yPBi.toFixed(1)} L${xPBo},${yPBo.toFixed(1)}`);
+    document.getElementById('ppPFLine').setAttribute('y1', yPF.toFixed(1));
+    document.getElementById('ppPFLine').setAttribute('y2', yPF.toFixed(1));
+    document.getElementById('ppDotPBi').setAttribute('cy', yPBi.toFixed(1));
+    document.getElementById('ppDotPBo').setAttribute('cy', yPBo.toFixed(1));
+    document.getElementById('ppLabelPBi').setAttribute('y', (yPBi - 8).toFixed(1));
+    document.getElementById('ppLabelPBi').textContent = `PBi ${fmt(s.PBi)}`;
+    document.getElementById('ppLabelPBo').setAttribute('y', (yPBo - 8).toFixed(1));
+    document.getElementById('ppLabelPBo').textContent = `PBo ${fmt(s.PBo)}`;
+    // Small label right on the blood-side line itself, naming the number its slope is exaggerating:
+    // the blood-side pressure drop (PBi-PBo), distinct from TMP (which involves PF).
+    const xDelta = 390;
+    const tDelta = (xDelta - xPBi) / (xPBo - xPBi);
+    const yDeltaLine = yPBi + tDelta * (yPBo - yPBi);
+    document.getElementById('ppLabelDeltaP').setAttribute('y', (yDeltaLine - 7).toFixed(1));
+    document.getElementById('ppLabelDeltaP').textContent = 'ΔP ' + fmt(s.PBi - s.PBo);
+    // Offsetting the label 15px below the line can push it past the dialyzer box's own bottom
+    // border when the line is already pinned at PBOT (clamped) -- clamp the label's own y too so
+    // it can never render outside the box, whatever an extreme manual slider combination does.
+    document.getElementById('ppLabelPF').setAttribute('y', Math.min(yPF + 15, PBOT - 2).toFixed(1));
+    // When clamped, say so right on the label rather than letting the line quietly pin at the edge
+    // as if that were PF's true plotted position -- the number itself is always the real value.
+    document.getElementById('ppLabelPF').textContent = `PF ${fmt(s.PF)}` + (pfClamped ? ' ▼' : '');
+    // The bracket's top anchor itself encodes which formula is in play: the academic formula
+    // reads off the midpoint of the PBi-PBo line, while the simple formula reads off PBo alone.
+    // Switching the toggle moves this anchor (not just the number), so the box never shows a
+    // number that doesn't match what the bracket is visibly spanning.
+    const yMidBlood = (yPBi + yPBo)/2;
+    const simpleMode = formulaMode === 'simple';
+    const bracketTop = simpleMode ? yPBo : yMidBlood;
+    // The bracket's x must move with it: in simple mode its top anchor is the single point PBo
+    // (drawn at x=xPBo), not the general blood line, so a bracket left at the old fixed x=432
+    // dangles disconnected from that point. In academic mode it still represents the blood line's
+    // midpoint rather than one specific dot, so the fixed x=432 (near the box's visual center) is
+    // kept there.
+    const bracketX = simpleMode ? xPBo : 432;
+    document.getElementById('ppTmpBracket').setAttribute('x1', bracketX);
+    document.getElementById('ppTmpBracket').setAttribute('x2', bracketX);
+    document.getElementById('ppTmpBracket').setAttribute('y1', bracketTop.toFixed(1));
+    document.getElementById('ppTmpBracket').setAttribute('y2', yPF.toFixed(1));
+    // Anchor the label just above the PF dashed line (not at the bracket's midpoint) -- a
+    // midpoint position collapses onto the dashed line itself whenever the bracket is short
+    // (e.g. the simple formula with a small TMP), making the number unreadable.
+    let tmpLabelYPos = yPF - 8;
+    // Rare edge case: at scale extremes the chart's auto-clamp can land PF and PBo on
+    // (almost) the same height, which would otherwise stack this label right on PBo's own.
+    if (Math.abs(tmpLabelYPos - (yPBo - 8)) < 12) tmpLabelYPos = yPBo - 8 - 14;
+    document.getElementById('ppLabelTmp').setAttribute('y', tmpLabelYPos.toFixed(1));
+    document.getElementById('ppLabelTmp').setAttribute('x', 445);
+    const tmpVal = simpleMode ? s.TMPsimple : s.TMPacademic;
+    const tmpLabelPrefix = simpleMode
+      ? (lang==='ja' ? 'TMP(簡易式) ' : 'TMP (simple) ')
+      : (lang==='ja' ? 'TMP(学会式) ' : 'TMP (academic) ');
+    document.getElementById('ppLabelTmp').textContent = tmpLabelPrefix + fmt(tmpVal);
+    // Long "TMP (academic) 99.4"-style text can run into PBo's label on the right in extreme
+    // scenarios -- pull the start position left if it would, rather than letting them overlap.
+    {
+      const tmpLabelEl = document.getElementById('ppLabelTmp');
+      const w = tmpLabelEl.getComputedTextLength();
+      const maxRight = xPBo - 30;
+      if (445 + w > maxRight) tmpLabelEl.setAttribute('x', Math.max(312, maxRight - w).toFixed(1));
+    }
+    document.getElementById('ppYMax').textContent = fmt(vMax);
+    document.getElementById('ppYMin').textContent = fmt(vMin);
+  }
+
+  // blood-pump animation speed tracks QB (faster flow => shorter cycle)
+  document.getElementById('svgDiagram').style.setProperty('--pump-dur', (300/s.QB*0.9).toFixed(2)+'s');
+
+  // downstream-resistance pinch: fades in and visually narrows as the slider rises (0% = no constriction yet)
+  const pinch = 2 + 7*(1 - s.downstream/100);
+  document.getElementById('dsPinchL').setAttribute('d', `M-${pinch.toFixed(1)},-11 L0,0 L-${pinch.toFixed(1)},11`);
+  document.getElementById('dsPinchR').setAttribute('d', `M${pinch.toFixed(1)},-11 L0,0 L${pinch.toFixed(1)},11`);
+  document.getElementById('dsResMark').style.opacity = (0.2 + 0.8*s.downstream/100).toFixed(2);
+
+  const main = formulaMode==='simple' ? s.TMPsimple : s.TMPacademic;
+  const mainBaseline = formulaMode==='simple' ? BASELINE.TMPsimple : BASELINE.TMPacademic;
+  document.getElementById('tmpMain').textContent = fmt(main);
+  document.getElementById('tmpGaugeFill').style.height = (gaugeFrac(main)*100).toFixed(1)+'%';
+  flashChanged({ppDotPBi:s.PBi, ppDotPBo:s.PBo, ppLabelPF:s.PF, tmpMain:main});
+
+  const L = LANGS[lang];
+  const otherLabel = formulaMode==='simple' ? L.fmlAcademic : L.fmlSimple;
+  const otherVal = formulaMode==='simple' ? s.TMPacademic : s.TMPsimple;
+  const diff = otherVal - main;
+  document.getElementById('tmpCompare').textContent =
+    (lang==='ja'
+      ? `もう一方の式（${otherLabel}）では ${fmt(otherVal)} mmHg（差 ${diff>=0?'+':''}${fmt(diff)}）`
+      : `The other formula (${otherLabel}) gives ${fmt(otherVal)} mmHg (diff ${diff>=0?'+':''}${fmt(diff)})`);
+
+  const mainDelta = main - mainBaseline;
+  const deltaEl = document.getElementById('tmpDelta');
+  deltaEl.classList.remove('up','down','flat');
+  if (Math.abs(mainDelta) < 0.5){
+    deltaEl.textContent = '±0';
+    deltaEl.classList.add('flat');
+  } else {
+    deltaEl.textContent = (mainDelta>0?'▲ +':'▼ ') + fmt(mainDelta);
+    deltaEl.classList.add(mainDelta>0?'up':'down');
+  }
+
+  // pre-dilution substitution-fluid merge line: fades in as the HDF slider rises, invisible at 0
+  document.getElementById('substPath').style.opacity = s.HDF>0 ? (0.3 + 0.7*s.HDF/24).toFixed(2) : 0;
+  document.getElementById('substGroup').style.display = s.HDF>0 ? '' : 'none';
+
+  // net filtration across the membrane = ordered UF rate + substitution flow (pre-dilution OHDF)
+  const netFiltLph = s.UFR/1000 + s.HDF;
+  const patientLossLph = s.UFR/1000;
+  const ufVisible = netFiltLph > 0.001;
+  document.getElementById('ufPath').style.opacity = ufVisible ? Math.min(1, 0.4 + netFiltLph/20).toFixed(2) : 0;
+  document.getElementById('ufPath').setAttribute('stroke-width', ufVisible ? (2 + Math.min(3, netFiltLph/6)).toFixed(1) : 0);
+  document.getElementById('lblNetFilt').style.opacity = ufVisible ? 1 : 0;
+  document.getElementById('valFiltNet').textContent = netFiltLph.toFixed(1) + ' ' + L.unitHDF;
+  document.getElementById('valFiltPatient').textContent = patientLossLph.toFixed(1) + ' ' + L.unitHDF;
+
+  // slider value labels -- textContent for sighted users, and the same unit-bearing string as
+  // aria-valuetext so a screen reader announces "200 mL/min" rather than just the bare number 200.
+  document.getElementById('valQB').textContent = s.QB + ' ' + L.unitQB;
+  document.getElementById('valDownstream').textContent = s.downstream + ' ' + L.unitPct;
+  document.getElementById('valFouling').textContent = s.fouling + ' ' + L.unitPct;
+  document.getElementById('valUFR').textContent = s.UFR + ' ' + L.unitUFR;
+  document.getElementById('valHDF').textContent = s.HDF + ' ' + L.unitHDF;
+  document.getElementById('sQB').setAttribute('aria-valuetext', s.QB + ' ' + L.unitQB);
+  document.getElementById('sDownstream').setAttribute('aria-valuetext', s.downstream + ' ' + L.unitPct);
+  document.getElementById('sFouling').setAttribute('aria-valuetext', s.fouling + ' ' + L.unitPct);
+  document.getElementById('sUFR').setAttribute('aria-valuetext', s.UFR + ' ' + L.unitUFR);
+  document.getElementById('sHDF').setAttribute('aria-valuetext', s.HDF + ' ' + L.unitHDF);
+  // The SVG diagram is exposed to assistive tech as a single labelled image (role="img" + title/
+  // desc below), so the live PBi/PBo/PF/TMP numbers drawn inside it are otherwise invisible to a
+  // screen reader -- the slider aria-valuetext above announces the *inputs*, but not these computed
+  // *outputs*. This visually-hidden, polite-live-region output restates them as text each time
+  // render() runs, so they're actually reachable.
+  document.getElementById('pressureSummary').textContent =
+    lang === 'ja'
+      ? `PBi ${fmt(s.PBi)}、PBo ${fmt(s.PBo)}、PF ${fmt(s.PF)}、ΔP ${fmt(s.PBi - s.PBo)}、簡易式TMP ${fmt(s.TMPsimple)}、学会式TMP ${fmt(s.TMPacademic)}、4点式TMP ${fmt(s.TMPfourpoint)}（単位はすべてmmHg）`
+      : `PBi ${fmt(s.PBi)}, PBo ${fmt(s.PBo)}, PF ${fmt(s.PF)}, delta-P ${fmt(s.PBi - s.PBo)}, simple-formula TMP ${fmt(s.TMPsimple)}, academic-formula TMP ${fmt(s.TMPacademic)}, 4-point-formula TMP ${fmt(s.TMPfourpoint)} (all values in mmHg)`;
+
+  document.getElementById('fcVal2').textContent = fmt(s.TMPsimple) + ' mmHg';
+  document.getElementById('fcVal3').textContent = fmt(s.TMPacademic) + ' mmHg';
+  document.getElementById('fcVal4').textContent = fmt(s.TMPfourpoint) + ' mmHg';
+
+  if(_activeScenario === null){
+    const fml = formulaMode==='simple' ? (lang==='ja'?'簡易式':'simple formula') : (lang==='ja'?'学会式':'academic formula');
+    const dtxt = Math.abs(mainDelta)<0.5 ? (lang==='ja'?'基準値とほぼ同じ':'about the same as baseline')
+      : (lang==='ja' ? `基準値から${mainDelta>0?'+':''}${fmt(mainDelta)}mmHg` : `${mainDelta>0?'+':''}${fmt(mainDelta)} mmHg vs. baseline`);
+    document.getElementById('explainBox').textContent = lang==='ja'
+      ? `現在の条件では、TMP（${fml}）は ${fmt(main)} mmHg です（${dtxt}）。スライダーを動かすと回路図と数値がその場で連動します。`
+      : `Under the current settings, TMP (${fml}) is ${fmt(main)} mmHg (${dtxt}). Move the sliders — the diagram and numbers respond live.`;
+  }
+
+  // live number strip under the diagram
+  document.getElementById('roPBi').textContent = fmt(s.PBi);
+  document.getElementById('roPBo').textContent = fmt(s.PBo);
+  document.getElementById('roPF').textContent = fmt(s.PF);
+  document.getElementById('roDP').textContent = fmt(s.PBi - s.PBo);
+  document.getElementById('roKTMP').textContent = formulaMode==='simple' ? UI2[lang].tmpSimple : UI2[lang].tmpAcademic;
+  document.getElementById('lblDialyzer').textContent = s.HDF>0 ? UI2[lang].lblHdfilter : LANGS[lang].lblDialyzer;
+  document.getElementById('roTmpOther').textContent = formulaMode==='simple'
+    ? UI2[lang].otherAcademic + ' ' + fmt(s.TMPacademic) : UI2[lang].otherSimple + ' ' + fmt(s.TMPsimple);
+
+  renderInternalFiltView(s);
+  updateHintBadge(s);
+  updateTaskBanner();
+}
+
+// Detail view (separate from the main always-visible diagram, collapsed by default): a simplified
+// along-the-fiber spatial model. The main model only ever computes ONE pressure per side (PBi/PBo
+// for blood, PF/PDo and -- since the 4-point formula work -- PDi for dialysate), with nothing in
+// between. This view linearly interpolates blood pressure from PBi (x=0, inlet) to PBo (x=1,
+// outlet), and dialysate pressure from PDo (x=0) to PDi (x=1) -- dialysate flows countercurrent,
+// entering at the blood-outlet end and exiting at the blood-inlet end, which is why PDo sits at
+// x=0 and PDi at x=1. Local TMP(x) = blood(x) - dialysate(x) is therefore also linear in x; where
+// it's negative, net flow across the membrane at that point runs dialysate-to-blood
+// (backfiltration) rather than the usual blood-to-dialysate direction. This is a deliberately
+// simple straight-line model, not a real hemodynamic simulation of flow inside the fiber bundle --
+// see internalFiltNote for the caveat shown alongside it.
+function renderInternalFiltView(s){
+  const svg = document.getElementById('internalFiltSvg');
+  if(!svg) return;
+  const xLeft = 90, xRight = 590, yTop = 40, yBottom = 190;
+  const PBi = s.PBi, PBo = s.PBo, PDi = s.PDi, PDo = s.PDo;
+  const vMax = Math.max(PBi,PBo,PDi,PDo);
+  const vMin = Math.min(PBi,PBo,PDi,PDo);
+  const pad = Math.max(5, (vMax-vMin)*0.15);
+  const lo = vMin - pad, hi = vMax + pad;
+  const span = (hi-lo) || 1;
+  const yOf = v => yBottom - (v-lo)/span*(yBottom-yTop);
+  const xOf = f => xLeft + f*(xRight-xLeft);
+
+  const yBi = yOf(PBi), yBo = yOf(PBo), yDo = yOf(PDo), yDi = yOf(PDi);
+
+  const setLine = (id,x1,y1,x2,y2) => {
+    const el = document.getElementById(id);
+    el.setAttribute('x1',x1); el.setAttribute('y1',y1.toFixed(1));
+    el.setAttribute('x2',x2); el.setAttribute('y2',y2.toFixed(1));
+  };
+  setLine('ifBloodLine', xLeft, yBi, xRight, yBo);
+  setLine('ifDialLine', xLeft, yDo, xRight, yDi);
+
+  const setDot = (id,cx,cy) => {
+    const el = document.getElementById(id);
+    el.setAttribute('cx',cx); el.setAttribute('cy',cy.toFixed(1));
+  };
+  setDot('ifDotPBi', xLeft, yBi); setDot('ifDotPBo', xRight, yBo);
+  setDot('ifDotPDo', xLeft, yDo); setDot('ifDotPDi', xRight, yDi);
+
+  const setLabel = (id,x,y,text) => {
+    const el = document.getElementById(id);
+    el.setAttribute('x',x); el.setAttribute('y',y.toFixed(1));
+    el.textContent = text;
+  };
+  // Fixed +/-8/+16 offsets from each point's own y assume the blood-side point is always well
+  // above the dialysate-side point at that end. That holds on the left (PBi vs PDo, always far
+  // apart), but on the right (PBo vs PDi) a crossing case can bring them very close together or
+  // even flip their order, so the two right-side labels can land on top of each other. Placing
+  // whichever point is actually higher on screen above its dot and the other below, with a
+  // minimum gap enforced between the two label baselines, keeps them legible either way.
+  const pairOffsets = (yTopPt, yBotPt) => {
+    const gap = 15;
+    let top = yTopPt - 8, bot = yBotPt + 15;
+    if (bot - top < gap) { const mid = (yTopPt+yBotPt)/2; top = mid - gap/2; bot = mid + gap/2; }
+    return [top, bot];
+  };
+  const [yBiLbl, yDoLbl] = yBi <= yDo ? pairOffsets(yBi, yDo) : pairOffsets(yDo, yBi).reverse();
+  const [yBoLbl, yDiLbl] = yBo <= yDi ? pairOffsets(yBo, yDi) : pairOffsets(yDi, yBo).reverse();
+  setLabel('ifLabelPBi', xLeft+6, yBiLbl, 'PBi ' + fmt(PBi));
+  setLabel('ifLabelPDo', xLeft+6, yDoLbl, 'PDo ' + fmt(PDo));
+  setLabel('ifLabelPBo', xRight-6, yBoLbl, 'PBo ' + fmt(PBo));
+  setLabel('ifLabelPDi', xRight-6, yDiLbl, 'PDi ' + fmt(PDi));
+
+  const dP = PBi - PBo, dPd = PDi - PDo;
+  const denom = dP + dPd;
+  const tmp0 = PBi - PDo, tmp1 = PBo - PDi;
+  let xStar = null;
+  if (Math.abs(denom) > 1e-9){
+    const xs = (PBi - PDo) / denom;
+    if (xs > 0 && xs < 1) xStar = xs;
+  }
+
+  const region1 = document.getElementById('ifRegion1'); // filtration (blood -> dialysate)
+  const region2 = document.getElementById('ifRegion2'); // backfiltration (dialysate -> blood)
+  const crossLine = document.getElementById('ifCrossLine');
+  const crossLabel = document.getElementById('ifCrossLabel');
+  const quad = (xa,yaTop,yaBot,xb,ybTop,ybBot) => `M${xa},${yaTop.toFixed(1)} L${xb},${ybTop.toFixed(1)} L${xb},${ybBot.toFixed(1)} L${xa},${yaBot.toFixed(1)} Z`;
+
+  if (xStar === null){
+    const positive = (tmp0 + tmp1) >= 0;
+    const d = quad(xLeft,yBi,yDo, xRight,yBo,yDi);
+    region1.setAttribute('d', positive ? d : '');
+    region2.setAttribute('d', positive ? '' : d);
+    crossLine.style.display = 'none';
+    crossLabel.style.display = 'none';
+  } else {
+    const xc = xOf(xStar);
+    const vc = PBi - dP*xStar;
+    const yc = yOf(vc);
+    const dLeft = quad(xLeft,yBi,yDo, xc,yc,yc);
+    const dRight = quad(xc,yc,yc, xRight,yBo,yDi);
+    const leftPositive = tmp0 >= 0;
+    region1.setAttribute('d', leftPositive ? dLeft : dRight);
+    region2.setAttribute('d', leftPositive ? dRight : dLeft);
+    crossLine.style.display = '';
+    crossLine.setAttribute('x1', xc.toFixed(1)); crossLine.setAttribute('x2', xc.toFixed(1));
+    crossLine.setAttribute('y1', yTop); crossLine.setAttribute('y2', yBottom);
+    crossLabel.style.display = '';
+    crossLabel.setAttribute('x', xc.toFixed(1));
+    crossLabel.setAttribute('y', yTop-8);
+    crossLabel.textContent = LANGS[lang].ifCrossLabel;
+  }
+
+  // Sample points for the flow-direction arrows: when there's a crossing, the backfiltration
+  // region is often a narrow sliver near the outlet end (the inlet-side filtration region is
+  // usually much bigger) -- fixed evenly-spaced fractions like [0.15,0.5,0.85] can land entirely
+  // on the filtration side and never actually show a backfiltration arrow at all. Placing one
+  // arrow at each region's own midpoint instead guarantees both directions are always shown
+  // whenever both actually occur, however narrow one of them is.
+  // When there's a crossing, show exactly one arrow per region (its own midpoint) rather than
+  // three crammed into whichever region (often the backfiltration one) is the narrow sliver --
+  // three arrows spaced within a sliver a few percent of the fiber length wide just overlap each
+  // other. The third arrow slot is hidden in that case.
+  const arrowFracs = xStar === null ? [0.2,0.5,0.8] : [xStar/2, xStar + (1-xStar)/2];
+  for (let idx=0; idx<3; idx++){
+    const line = document.getElementById('ifArrow'+idx);
+    if (idx >= arrowFracs.length){ line.style.display = 'none'; continue; }
+    line.style.display = '';
+    const f = arrowFracs[idx];
+    const localTmp = tmp0 + (tmp1-tmp0)*f;
+    const xA = xOf(f);
+    const yBloodA = yOf(PBi - dP*f);
+    const yDialA = yOf(PDo + dPd*f);
+    line.setAttribute('x1', xA.toFixed(1)); line.setAttribute('x2', xA.toFixed(1));
+    if (localTmp >= 0){
+      line.setAttribute('y1', (yBloodA+6).toFixed(1));
+      line.setAttribute('y2', (yDialA-6).toFixed(1));
+      line.setAttribute('stroke', '#f59e0b');
+      line.setAttribute('marker-end', 'url(#arrowAmber)');
+    } else {
+      line.setAttribute('y1', (yDialA+6).toFixed(1));
+      line.setAttribute('y2', (yBloodA-6).toFixed(1));
+      line.setAttribute('stroke', '#f87171');
+      line.setAttribute('marker-end', 'url(#arrowRed)');
+    }
+  }
+
+  const L = LANGS[lang];
+  const hasBackfilt = tmp0 < -0.05 || tmp1 < -0.05;
+  document.getElementById('internalFiltCallout').textContent =
+    (lang==='ja'
+      ? `入口側(x=0)のTMP ${fmt(tmp0)} mmHg／出口側(x=1)のTMP ${fmt(tmp1)} mmHg。`
+      : `TMP at the inlet end (x=0): ${fmt(tmp0)} mmHg / at the outlet end (x=1): ${fmt(tmp1)} mmHg.`)
+    + (hasBackfilt ? L.ifCalloutBackfilt : L.ifCalloutNone);
+}
+
+function onSlide(){
+  // A manual slider move exits "showing a scenario's own text" mode -- back to generic narration.
+  _activeScenario = null;
+  _scenPhase = 0;
+  syncScenarioButtonStates();
+  updatePhaseButton();
+  // Also exits troubleshooting-challenge mode: a leftover invisible dsOcclusion/postDilutionRate
+  // silently still applying while the person experiments with the regular sliders would be
+  // confusing, so a manual move clears it just like it clears the Step 1-3 scenario above.
+  exitTroubleMode();
+  if(formulaMode !== 'simple') setFormula('simple');
+  render();
+}
+
+function resetAll(){
+  document.getElementById('sQB').value = 200;
+  document.getElementById('sDownstream').value = 0;
+  document.getElementById('sFouling').value = 0;
+  document.getElementById('sUFR').value = 500;
+  document.getElementById('sHDF').value = 0;
+  _activeScenario = null;
+  _scenPhase = 0;
+  syncScenarioButtonStates();
+  updatePhaseButton();
+  document.getElementById('explainBox').textContent = '';
+  exitTroubleMode();
+  if(formulaMode !== 'simple') setFormula('simple');
+  render();
+}
+
+// Shared by onSlide(), resetAll(), and applyScenario() (via resetAll()) -- clears the
+// troubleshooting-challenge state and UI back to its initial, nothing-selected appearance.
+function exitTroubleMode(){
+  _activeTrouble = null;
+  _troubleRevealed = false;
+  _troubleExtra = {dsOcclusion:0, postDilutionRate:0};
+  syncTroubleButtonStates();
+  updateTroubleRevealBtn();
+  const explainEl = document.getElementById('troubleExplain');
+  if(explainEl) explainEl.textContent = '';
+}
+
+function renderScenarioButtons(){
+  const L = LANGS[lang];
+  const wrap = document.getElementById('scenBtns');
+  wrap.innerHTML = '';
+  let lastStep = null;
+  L.scen.forEach((sc,i)=>{
+    if(sc.step !== lastStep){
+      const h = document.createElement('div');
+      h.className = 'stepHeading';
+      h.textContent = L.stepHeadings[sc.step - 1];
+      wrap.appendChild(h);
+      lastStep = sc.step;
+    }
+    const b = document.createElement('button');
+    b.textContent = sc.name;
+    b.setAttribute('aria-pressed', 'false');
+    b.onclick = ()=>applyScenario(i);
+    wrap.appendChild(b);
+  });
+  syncScenarioButtonStates();
+}
+
+// Reflects _activeScenario onto the scenario buttons themselves -- both a visible "active" style
+// (there was previously no on-screen indication at all of which scenario, if any, was selected)
+// and aria-pressed for screen readers / anyone relying on something other than color. Scoped to
+// querySelectorAll('button') rather than wrap.children, since #scenBtns now also holds the
+// non-button .stepHeading divider elements that must not shift the index alignment with L.scen.
+function syncScenarioButtonStates(){
+  const wrap = document.getElementById('scenBtns');
+  if(!wrap) return;
+  Array.from(wrap.querySelectorAll('button')).forEach((b,i)=>{
+    const isActive = _activeScenario === i;
+    b.classList.toggle('active', isActive);
+    b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  });
+}
+
+/* ============== troubleshooting challenge ============== */
+function renderTroubleButtons(){
+  const L = LANGS[lang];
+  const wrap = document.getElementById('troubleBtns');
+  if(!wrap) return;
+  wrap.innerHTML = '';
+  L.trouble.forEach((t,i)=>{
+    const b = document.createElement('button');
+    b.textContent = UI2[lang].troubleQ + ' ' + (i+1);
+    b.setAttribute('aria-pressed', 'false');
+    b.onclick = ()=>applyTrouble(i);
+    wrap.appendChild(b);
+  });
+  syncTroubleButtonStates();
+}
+
+function syncTroubleButtonStates(){
+  const wrap = document.getElementById('troubleBtns');
+  if(!wrap) return;
+  Array.from(wrap.querySelectorAll('button')).forEach((b,i)=>{
+    const isActive = _activeTrouble === i;
+    b.classList.toggle('active', isActive);
+    b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  });
+}
+
+function updateTroubleRevealBtn(){
+  const btn = document.getElementById('troubleRevealBtn');
+  if(!btn) return;
+  if(_activeTrouble === null){
+    btn.style.display = 'none';
+    return;
+  }
+  btn.style.display = '';
+  btn.textContent = _troubleRevealed ? LANGS[lang].troubleRevealHide : LANGS[lang].troubleRevealShow;
+}
+
+function applyTrouble(i){
+  if(_simView !== 'whole') setSimView('whole');
+  // resetAll() first exits/clears the Step 1-3 scenario mechanism (and this mode's own state via
+  // exitTroubleMode(), called from inside it) so the two mechanisms never fight over explainBox or
+  // leave a stale fault value applied underneath a freshly-picked one.
+  resetAll();
+  const sc = LANGS[lang].trouble[i];
+  _activeTrouble = i;
+  _troubleRevealed = false;
+  syncTroubleButtonStates();
+  applyScenarioSet(sc.set);
+  _troubleExtra = {dsOcclusion: sc.set.dsOcclusion||0, postDilutionRate: sc.set.postDilutionRate||0};
+  render();
+  updateTroubleRevealBtn();
+  document.getElementById('troubleExplain').textContent = '';
+  scrollDiagIntoView();
+}
+
+function toggleTroubleReveal(){
+  if(_activeTrouble === null) return;
+  _troubleRevealed = !_troubleRevealed;
+  updateTroubleRevealBtn();
+  document.getElementById('troubleExplain').textContent =
+    _troubleRevealed ? troubleAnswerText() : '';
+}
+
+// Some scenarios (currently just the pre-dilution OHDF + blood-flow one) are two-phase: phase A
+// sets a baseline (HDF=18, QB=100) and phase B advances just one more slider from there (QB to
+// 250) to show a real before/after comparison, rather than jumping both sliders from the all-zero
+// default at once and asking the learner to separately re-read instructions and drag a slider
+// themselves to see the actual effect. This used to be driven by clicking the SAME scenario
+// button again, but that was hard to discover (nothing about the button suggested a second click
+// did something different) and didn't announce the current phase to a screen reader. Phase is now
+// advanced with its own dedicated button, #phaseToggleBtn, placed right next to the explanation it
+// changes, with a label that always states which direction it is about to move ("Next: ..." /
+// "Back to ...") -- so the control itself communicates state instead of relying on memory of a
+// prior click.
+let _scenPhase = 0;
+
+function applyScenarioSet(set){
+  if(set.downstream!==undefined) document.getElementById('sDownstream').value = set.downstream;
+  if(set.fouling!==undefined) document.getElementById('sFouling').value = set.fouling;
+  if(set.hdf!==undefined) document.getElementById('sHDF').value = set.hdf;
+  if(set.qb!==undefined) document.getElementById('sQB').value = set.qb;
+  if(set.ufr!==undefined) document.getElementById('sUFR').value = set.ufr;
+}
+
+// Shown only while a two-phase scenario is active; hidden (and its label reset) otherwise.
+function updatePhaseButton(){
+  const btn = document.getElementById('phaseToggleBtn');
+  if(!btn) return;
+  const sc = (_activeScenario !== null) ? LANGS[lang].scen[_activeScenario] : null;
+  if(!sc || !sc.set2){
+    btn.style.display = 'none';
+    return;
+  }
+  btn.style.display = '';
+  btn.textContent = _scenPhase === 0 ? sc.nextLabel : sc.backLabel;
+}
+
+// On the single-column mobile/tablet layout, the scenario buttons (and the phase-toggle button,
+// which sits below the explanation) are above or below the diagram, so changing the scenario or
+// the phase with the diagram already scrolled out of view made the change easy to miss entirely.
+// Below the 1100px layout breakpoint, bring the diagram into view so the change is actually seen --
+// called after both a new scenario pick and a phase toggle, not just the former.
+function scrollDiagIntoView(){
+  // Scenarios, problems and tip demos all live on other screens now: jump to the simulator screen.
+  if(_currentView !== 'sim') showView('sim'); else window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function applyScenario(i){
+  if(_simView !== 'whole') setSimView('whole');
+  const L = LANGS[lang];
+  const sc = L.scen[i];
+  resetAll();
+  _activeScenario = i;
+  _scenPhase = 0;
+  syncScenarioButtonStates();
+  applyScenarioSet(sc.set);
+  // A few scenarios' own narrative text is written around one specific formula's before/after
+  // numbers (e.g. "academic TMP falls 40 -> 25 mmHg"). If the OTHER formula happens to be selected,
+  // the big on-screen number wouldn't match those numbers at all (e.g. showing 2.5 mmHg while the
+  // text talks about 40 and 25), which reads as a mistake rather than the two formulas genuinely
+  // disagreeing. Switch to the formula the text is actually about, and say so plainly -- this must
+  // never be a silent switch, since the person did choose their formula on purpose.
+  let switched = false;
+  if(sc.focusFormula && formulaMode !== sc.focusFormula){
+    setFormula(sc.focusFormula);
+    switched = true;
+  }
+  render();
+  document.getElementById('explainBox').textContent = sc.text + (switched ? ' ' + L.formulaAutoSwitchNote : '');
+  updatePhaseButton();
+  scrollDiagIntoView();
+}
+
+function togglePhase(){
+  if(_activeScenario === null) return;
+  const sc = LANGS[lang].scen[_activeScenario];
+  if(!sc.set2) return;
+  _scenPhase = _scenPhase === 0 ? 1 : 0;
+  applyScenarioSet(_scenPhase === 1 ? sc.set2 : sc.set);
+  render();
+  document.getElementById('explainBox').textContent = _scenPhase === 1 ? sc.text2 : sc.text;
+  updatePhaseButton();
+  scrollDiagIntoView();
+}
+
+/* ============== tips corner (textbook vs. reality + reproduce-it demos) ============== */
+
+// Builds the whole tips corner from LANGS[lang].tips rather than editing 9 fixed divs by hand --
+// called from applyStaticText() (initial load and every language toggle), not from render(), since
+// the tip content itself never changes with the sliders (only the hint badge below does).
+function renderTipsList(){
+  const L = LANGS[lang];
+  const wrap = document.getElementById('tipsListWrap');
+  wrap.innerHTML = '';
+  L.tips.forEach((t,i)=>{
+    const card = document.createElement('div');
+    card.className = 'tip' + (i===0 ? ' tip-primary' : '');
+    card.id = 'tip'+i;
+    card.innerHTML =
+      `<div class="tipHead"><strong>${t.strong}</strong></div>` +
+      `<div class="tipRow tipRow-textbook"><div class="tipTag">${L.tipTagTextbook}</div><div class="tipText">${t.textbook}</div></div>` +
+      `<div class="tipRow tipRow-reality"><div class="tipTag">${L.tipTagReality}</div><div class="tipText">${t.reality}</div></div>`;
+    if(t.demo){
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tipDemoBtn';
+      btn.textContent = L.tipDemoLabel;
+      btn.onclick = ()=>applyTipDemo(i);
+      card.appendChild(btn);
+    }
+    wrap.appendChild(card);
+  });
+  renderTipsClosing();
+}
+
+// The one-time synthesis after the 9 tips, tying them back together -- rendered from its own
+// paragraph array (LANGS[lang].tipsClosingBody) rather than one static block of text, so each
+// paragraph gets its own <p> instead of relying on manual <br> placement.
+function renderTipsClosing(){
+  const L = LANGS[lang];
+  document.getElementById('tipsClosingTitle').textContent = L.tipsClosingTitle;
+  document.getElementById('tipsClosingBody').innerHTML = L.tipsClosingBody.map(p=>`<p>${p}</p>`).join('');
+}
+
+// Sets up the exact slider/membrane/formula state a tip's "reality" paragraph is talking about, so
+// the person can see the live numbers bear it out instead of having to take the paragraph's word
+// for it. resetAll() first, same as applyTrouble()/applyScenario(), so a demo never leaves a stray
+// value from whatever was previously selected mixed in underneath it.
+function applyTipDemo(i){
+  const t = LANGS[lang].tips[i];
+  if(!t || !t.demo) return;
+  resetAll();
+  const d = t.demo;
+  if(d.set) applyScenarioSet(d.set);
+  if(d.membrane) setMembrane(d.membrane);
+  if(d.formula) setFormula(d.formula);
+  render();
+  setSimView(d.openInternalFilt ? 'filt' : 'whole');
+  scrollDiagIntoView();
+}
+
+// Scrolls a specific tip card into view and briefly outlines it -- used both by the hint badge
+// below and could be reused elsewhere later. Re-triggerable on repeated clicks via the same
+// remove-class/reflow/add-class pattern flashChanged() already uses for the pressure numbers.
+function jumpToTip(i){
+  const el = document.getElementById('tip'+i);
+  if(!el) return;
+  showView('tips');
+  el.scrollIntoView({behavior:'smooth', block:'center'});
+  el.classList.remove('tip-flash'); void el.offsetWidth; el.classList.add('tip-flash');
+}
+
+// Real-time "did you notice?" pointer from the live numbers back to the one tip that explains
+// them. Checked on every render() against the just-computed state; at most one badge is shown at
+// a time (the first matching rule, in priority order) so the person gets one clear nudge rather
+// than a wall of simultaneous callouts. Conditions reference the tip array's own indices (see
+// LANGS[lang].tips above) rather than duplicating their text.
+const HINT_RULES = [
+  // Backfiltration at the outlet is the most specific/dramatic signal -- checked first so it isn't
+  // masked by the formula-gap rule below, which is very often also true in the same state (the
+  // qb:300/hdf:0 demo that reproduces tip 8 also produces a large tip-6 formula gap).
+  { key:'hintBackfilt', tip:8, test:(s)=> (s.PBi - s.PDo) < -0.05 || (s.PBo - s.PDi) < -0.05 },
+  { key:'hintHpmNoRise', tip:5, test:(s)=> membraneMode==='hpm' && s.fouling>=50 && s.HDF===0 },
+  { key:'hintFormulaGap', tip:6, test:(s)=> Math.abs(s.TMPacademic - s.TMPsimple) > 20 },
+  { key:'hintDownstreamOnly', tip:0, test:(s)=> s.downstream>=40 && s.fouling<10 && Math.abs(s.TMPacademic-40) < 3 },
+  { key:'hintUfrZero', tip:3, test:(s)=> s.UFR===0 }
+];
+
+function updateHintBadge(s){
+  const el = document.getElementById('hintBadge');
+  if(!el) return;
+  const hit = HINT_RULES.find(r=>r.test(s));
+  if(!hit){ el.style.display = 'none'; return; }
+  const L = LANGS[lang];
+  document.getElementById('hintBadgeText').textContent = L[hit.key];
+  document.getElementById('hintBadgeArrow').textContent = L.hintArrowLabel;
+  el.style.display = 'flex';
+  const go = ()=>openTipModal(hit.tip);
+  el.onclick = go;
+  el.onkeydown = (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); go(); } };
+}
+
+applyStaticText();
+render();
+</script>
+</body>
+</html>
