@@ -16,8 +16,8 @@
   header{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:linear-gradient(180deg,#16213c,#121b32);border-bottom:1px solid var(--line);flex-wrap:wrap;gap:8px}
   .title-area{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .badge{background:#0d9488;color:#fff;font-size:9.5px;font-weight:bold;padding:2px 6px;border-radius:4px;letter-spacing:.03em}
-  #otherAppLink{color:#7dd3fc}
-  #otherAppLink:hover{border-color:#7dd3fc;color:#e0f2fe}
+  #otherAppLink,#mechAppLink{color:#7dd3fc}
+  #mechAppLink:hover,#otherAppLink:hover{border-color:#7dd3fc;color:#e0f2fe}
   header h1{font-size:16px;margin:0;font-weight:800;letter-spacing:.02em}
   header h1 .sub{color:var(--muted);font-weight:400;font-size:12px;margin-left:8px}
   .hbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -248,6 +248,7 @@
     <a class="pill" id="readmeLink" href="https://github.com/kariagepompadour/hemodialysis-tmp-simulator/blob/main/README.ja.md" target="_blank" rel="noopener">📖 README</a>
     <a class="pill" id="feedbackLink" href="https://docs.google.com/forms/d/e/1FAIpQLSeFubPbCMs8x3hFxMKXE5KsN56Ke3uGzG4L-SAMbI5nE-nPog/viewform" target="_blank" rel="noopener" onclick="return openFeedbackForm(event)">📮 <span id="feedbackTxt">不具合報告</span></a>
     <a class="pill" id="otherAppLink" href="https://kariagepompadour.github.io/hemodialysis-blood-return-simulator/?lang=ja" target="_blank" rel="noopener" title="血液透析 返血・抜針・止血シミュレーターへ">◀ <span id="otherAppTxt">返血アプリ</span></a>
+    <a class="pill" id="mechAppLink" href="https://kariagepompadour.github.io/hemodialysis-clearance-simulator/?lang=ja" target="_blank" rel="noopener" title="動かしてわかる透析のしくみ（拡散と濾過のクリアランス）へ"><span id="mechAppTxt">透析のしくみ</span> ▶</a>
   </div>
 </header>
 
@@ -616,7 +617,7 @@
 <script>
   // ===== 版番号と、開いたときの最新版チェック =====
   // アプリを直したら、この版番号を必ず上げる（例 2026-12-10a → 2026-12-10b）
-  const APP_VERSION = '2026-12-12a';
+  const APP_VERSION = '2026-12-12b';
   (function checkForNewerVersion(){
     if (location.protocol === 'file:') return;          // 手元のファイルを直接開いたときは確認しない
     fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -682,7 +683,7 @@ const LANGS = {
     glVA:"=バスキュラーアクセス。血液透析のために作る血管の出入口（シャントなど）そのものを指す言葉で、静脈(V)とは別の略語", glAVF:"=自己血管内シャント（動静脈瘻）。代表的なVAの一種",
     glECUM:"=体外限外濾過法。拡散をほとんど使わず、濾過だけで除水する方法", glShear:"=血液が壁面付近で受ける流れのずれの速さ。高いほど目詰まり層（濃度分極）の形成が抑えられる方向に働く",
     glConcPol:"=血漿蛋白などの溶質が膜表面近くに濃縮する現象。目詰まりの一種", glUfControl:"=装置が除水量を指示どおり一定に保つよう、透析液側の圧を自動調整する仕組み",
-    otherAppTxt:"返血アプリ", otherAppTitle:"血液透析 返血・抜針・止血シミュレーターへ",
+    otherAppTxt:"返血アプリ", mechAppTxt:"透析のしくみ", mechAppTitle:"動かしてわかる透析のしくみ（拡散と濾過のクリアランス）へ", otherAppTitle:"血液透析 返血・抜針・止血シミュレーターへ",
     scenTitle:"シナリオを試す",
     formulaTitle:"TMPの計算式",
     fmlSimple:"簡易式（静脈圧 − 透析液圧）",
@@ -815,7 +816,7 @@ const LANGS = {
     glVA:"= Vascular access. The vessel access point created for dialysis (a shunt, etc.) itself — a different abbreviation from \"venous\" (V)", glAVF:"= Arteriovenous fistula — a native-vessel shunt, one common type of VA",
     glECUM:"= Extracorporeal ultrafiltration method. Removes fluid by filtration alone, with little or no diffusion", glShear:"= The rate of shear flow near the membrane wall; higher shear tends to suppress formation of the fouling layer (concentration polarization)",
     glConcPol:"= Concentration polarization — plasma proteins and other solutes concentrating near the membrane surface; a form of fouling", glUfControl:"= Closed-volume UF control — the device automatically adjusts dialysate-side pressure to hold the ordered UF rate steady",
-    otherAppTxt:"Rinseback app", otherAppTitle:"Open the Blood Return & Termination Simulator",
+    otherAppTxt:"Rinseback app", mechAppTxt:"Dialysis in Motion", mechAppTitle:"Open Dialysis in Motion (clearance by diffusion and convection)", otherAppTitle:"Open the Blood Return & Termination Simulator",
     scenTitle:"Try a scenario",
     formulaTitle:"TMP formula",
     fmlSimple:"Simple (venous − dialysate)",
@@ -1118,6 +1119,9 @@ function applyStaticText(){
   document.getElementById('otherAppTxt').textContent = L.otherAppTxt;
   document.getElementById('otherAppLink').href = 'https://kariagepompadour.github.io/hemodialysis-blood-return-simulator/' + (lang==='ja' ? '?lang=ja' : '?lang=en');
   document.getElementById('otherAppLink').title = L.otherAppTitle;
+  document.getElementById('mechAppTxt').textContent = L.mechAppTxt;
+  document.getElementById('mechAppLink').title = L.mechAppTitle;
+  document.getElementById('mechAppLink').href = 'https://kariagepompadour.github.io/hemodialysis-clearance-simulator/?lang=' + lang;
   document.getElementById('creditLine').textContent = L.creditLine + APP_VERSION;
   renderScenarioButtons();
   renderTroubleButtons();
@@ -1993,6 +1997,9 @@ function updateHintBadge(s){
   el.onkeydown = (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); go(); } };
 }
 
+// 他のアプリから ?lang=en で開かれたときは英語で表示する
+try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ja') lang = q; } catch (e) {}
+document.documentElement.lang = lang;
 applyStaticText();
 render();
 </script>
